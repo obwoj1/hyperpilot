@@ -1,0 +1,89 @@
+"""MongoDB Atlas backend.
+
+Indexes created on first connect:
+
+* ``trials``: compound ``(study_id, trial_number)`` for the leaderboard,
+  descending ``score`` for "best so far", and a text index over
+  ``study_id / model / dataset / strategy / tags / notes`` so the UI's search
+  box is a real server-side query instead of a client-side scan.
+* ``studies`` / ``deployments``: descending timestamps for the history views.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .base import DEPLOYMENTS, STUDIES, TRIALS, ExperimentStore
+
+_PROJECTION = {"_id": False}
+
+
+class MongoStore(ExperimentStore):
+    backend = "mongodb"
+
+    def __init__(self, uri: str, database: str = "hyperpilot") -> None:
+        from pymongo import MongoClient
+
+        self.client: Any = MongoClient(uri, serverSelectionTimeoutMS=5000, appname="hyperpilot")
+        self.db = self.client[database]
+        self._ensure_indexes()
+
+    def ping(self) -> None:
+        self.client.admin.command("ping")
+
+    def _ensure_indexes(self) -> None:
+        from pymongo import ASCENDING, DESCENDING, TEXT
+
+        trials = self.db[TRIALS]
+        trials.create_index([("study_id", ASCENDING), ("trial_number", ASCENDING)], unique=True)
+        trials.create_index([("score", DESCENDING)])
+        trials.create_index(
+            [
+                ("study_id", TEXT),
+                ("model", TEXT),
+                ("dataset", TEXT),
+                ("strategy", TEXT),
+                ("tags", TEXT),
+                ("notes", TEXT),
+            ],
+            name="trial_text_search",
+        )
+        self.db[STUDIES].create_index([("study_id", ASCENDING)], unique=True)
+        self.db[STUDIES].create_index([("created_at", DESCENDING)])
+        self.db[DEPLOYMENTS].create_index([("decided_at", DESCENDING)])
+
+    # -- contract -----------------------------------------------------
+    def save_study(self, study: dict[str, Any]) -> None:
+        self.db[STUDIES].replace_one({"study_id": study["study_id"]}, study, upsert=True)
+
+    def save_trial(self, trial: dict[str, Any]) -> None:
+        self.db[TRIALS].replace_one(
+            {"study_id": trial["study_id"], "trial_number": trial["trial_number"]},
+            trial,
+            upsert=True,
+        )
+
+    def list_studies(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        cursor = self.db[STUDIES].find({}, _PROJECTION).sort("created_at", -1).limit(limit)
+        return list(cursor)
+
+    def list_trials(self, study_id: str | None = None, *, limit: int = 1000) -> list[dict[str, Any]]:
+        query = {} if study_id is None else {"study_id": study_id}
+        cursor = self.db[TRIALS].find(query, _PROJECTION).sort("trial_number", 1).limit(limit)
+        return list(cursor)
+
+    def save_deployment(self, record: dict[str, Any]) -> None:
+        self.db[DEPLOYMENTS].insert_one(dict(record))
+
+    def list_deployments(self, *, limit: int = 100) -> list[dict[str, Any]]:
+        cursor = self.db[DEPLOYMENTS].find({}, _PROJECTION).sort("decided_at", -1).limit(limit)
+        return list(cursor)
+
+    def search_trials(self, text: str, *, limit: int = 100) -> list[dict[str, Any]]:
+        if not text.strip():
+            return []
+        cursor = self.db[TRIALS].find({"$text": {"$search": text}}, _PROJECTION).limit(limit)
+        return list(cursor)
+
+    def close(self) -> None:
+        self.client.close()
