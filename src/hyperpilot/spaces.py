@@ -1,0 +1,150 @@
+"""Search-space definitions and the helpers that every advisor shares.
+
+A space is a plain dict of ``param -> spec``, which is deliberately boring: the
+same structure is sampled by the random advisor, translated into Optuna
+``suggest_*`` calls, and serialized into the Gemini prompt. One definition,
+three consumers, so the strategies stay genuinely comparable.
+
+Spec forms::
+
+    {"type": "float",       "low": 0.01, "high": 0.5, "log": True}
+    {"type": "int",         "low": 100,  "high": 800, "step": 1}
+    {"type": "categorical", "choices": ["sqrt", "log2", None]}
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from typing import Any
+
+import numpy as np
+
+Space = dict[str, dict[str, Any]]
+
+SEARCH_SPACES: dict[str, Space] = {
+    "logistic_regression": {
+        "C": {"type": "float", "low": 1e-3, "high": 1e2, "log": True},
+        "class_weight": {"type": "categorical", "choices": [None, "balanced"]},
+        "solver": {"type": "categorical", "choices": ["lbfgs", "liblinear"]},
+    },
+    "random_forest": {
+        "n_estimators": {"type": "int", "low": 100, "high": 700, "step": 50},
+        "max_depth": {"type": "int", "low": 2, "high": 24},
+        "min_samples_leaf": {"type": "int", "low": 1, "high": 20},
+        "max_features": {"type": "categorical", "choices": ["sqrt", "log2", None]},
+        "class_weight": {"type": "categorical", "choices": [None, "balanced"]},
+    },
+    "hist_gradient_boosting": {
+        "learning_rate": {"type": "float", "low": 0.01, "high": 0.5, "log": True},
+        "max_iter": {"type": "int", "low": 100, "high": 600, "step": 25},
+        "max_leaf_nodes": {"type": "int", "low": 8, "high": 128},
+        "min_samples_leaf": {"type": "int", "low": 5, "high": 60},
+        "l2_regularization": {"type": "float", "low": 1e-6, "high": 10.0, "log": True},
+    },
+}
+
+MODEL_NAMES = list(SEARCH_SPACES)
+
+
+def get_space(model_name: str) -> Space:
+    if model_name not in SEARCH_SPACES:
+        raise KeyError(f"unknown model {model_name!r}; choose from {MODEL_NAMES}")
+    return SEARCH_SPACES[model_name]
+
+
+# --------------------------------------------------------------------------
+# sampling
+# --------------------------------------------------------------------------
+def sample_params(space: Space, rng: np.random.Generator) -> dict[str, Any]:
+    """Draw one uniformly random configuration from ``space``."""
+    params: dict[str, Any] = {}
+    for name, spec in space.items():
+        kind = spec["type"]
+        if kind == "float":
+            if spec.get("log"):
+                lo, hi = math.log(spec["low"]), math.log(spec["high"])
+                params[name] = float(math.exp(rng.uniform(lo, hi)))
+            else:
+                params[name] = float(rng.uniform(spec["low"], spec["high"]))
+        elif kind == "int":
+            step = int(spec.get("step", 1))
+            lo, hi = int(spec["low"]), int(spec["high"])
+            n_steps = (hi - lo) // step
+            params[name] = int(lo + step * rng.integers(0, n_steps + 1))
+        elif kind == "categorical":
+            choices = spec["choices"]
+            params[name] = choices[int(rng.integers(0, len(choices)))]
+        else:  # pragma: no cover - guarded by validate_space
+            raise ValueError(f"unsupported spec type {kind!r} for {name!r}")
+    return params
+
+
+# --------------------------------------------------------------------------
+# validation / coercion
+# --------------------------------------------------------------------------
+def coerce_params(space: Space, params: dict[str, Any]) -> dict[str, Any]:
+    """Make an arbitrary dict safe to train with.
+
+    Unknown keys are dropped, numbers are clipped into range and cast to the
+    declared type, invalid categoricals fall back to the first choice, and
+    missing keys are left out (the estimator default applies). This is the
+    guardrail that lets us hand raw LLM output straight to the trainer.
+    """
+    clean: dict[str, Any] = {}
+    for name, value in params.items():
+        spec = space.get(name)
+        if spec is None:
+            continue
+        kind = spec["type"]
+        try:
+            if kind == "float":
+                v = float(value)
+                clean[name] = float(min(max(v, spec["low"]), spec["high"]))
+            elif kind == "int":
+                v = int(round(float(value)))
+                clean[name] = int(min(max(v, spec["low"]), spec["high"]))
+            elif kind == "categorical":
+                choices = spec["choices"]
+                if value in choices:
+                    clean[name] = value
+                elif isinstance(value, str) and value.lower() in {"none", "null", ""} and None in choices:
+                    clean[name] = None
+                else:
+                    clean[name] = choices[0]
+        except (TypeError, ValueError):
+            continue
+    return clean
+
+
+def validate_space(space: Space) -> None:
+    """Raise if a space definition is malformed. Used by the test suite."""
+    for name, spec in space.items():
+        kind = spec.get("type")
+        if kind in {"float", "int"}:
+            if "low" not in spec or "high" not in spec:
+                raise ValueError(f"{name}: numeric spec needs low and high")
+            if spec["low"] >= spec["high"]:
+                raise ValueError(f"{name}: low must be < high")
+            if spec.get("log") and spec["low"] <= 0:
+                raise ValueError(f"{name}: log scale needs low > 0")
+        elif kind == "categorical":
+            if not spec.get("choices"):
+                raise ValueError(f"{name}: categorical spec needs choices")
+        else:
+            raise ValueError(f"{name}: unsupported type {kind!r}")
+
+
+# --------------------------------------------------------------------------
+# prompt rendering
+# --------------------------------------------------------------------------
+def describe_space(space: Space) -> str:
+    """Render a space as compact JSON for an LLM prompt."""
+    lines = []
+    for name, spec in space.items():
+        if spec["type"] == "categorical":
+            lines.append(f'  "{name}": one of {json.dumps(spec["choices"])}')
+        else:
+            scale = "log" if spec.get("log") else "linear"
+            lines.append(f'  "{name}": {spec["type"]} in [{spec["low"]}, {spec["high"]}] ({scale} scale)')
+    return "{\n" + ",\n".join(lines) + "\n}"
