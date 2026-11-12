@@ -43,7 +43,9 @@ CI runs exactly this plus a smoke study, so a green local run means a green PR.
 
 ## Review
 
-* One approval required, from the owner of the area you touched (see [`TEAM.md`](TEAM.md)).
+* One approval required, from someone other than the author. Once the team has
+  divided up the areas in [`TEAM.md`](TEAM.md), that approval should come from
+  whoever covers the area you touched.
 * Review within one day — a blocked teammate is worse than an imperfect merge.
 * Reviewers: run the branch. "LGTM" without running it is not a review.
 

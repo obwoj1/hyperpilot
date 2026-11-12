@@ -60,7 +60,7 @@ Good opening message:
 | `CLAUDE.md` | Project rules Claude reads on startup — the invariants that aren't obvious from the code |
 | `docs/SESSION_NOTES.md` | **Read this.** What's built, what has never run live, and the four open threads |
 | `docs/DECISIONS.md` | What was cut from the original concept doc, and why |
-| `docs/TEAM.md` | Proposed role split and task board — a proposal, not an assignment |
+| `docs/TEAM.md` | Codebase areas and the task board — all unassigned, for the team to divide up |
 | `docs/EXPERIMENTS.md` | How to run the real experiment |
 | `docs/DEPLOYMENT.md` | Getting the live demo URL and recording the demo GIF |
 | `presentation/` | The 3-slide deck, the speaking script, and slide PNGs |
@@ -79,5 +79,5 @@ hyperparameter tuning may not move the score much on *any* of the candidate
 datasets, which would undercut the premise. Settle that before building more —
 it's one command.
 
-Nothing here is locked in. The team hasn't fully discussed it, and everything,
-including the role split, is meant as a starting point to argue with.
+Nothing here is locked in. The team hasn't fully discussed it, no roles or tasks
+have been assigned, and everything is meant as a starting point to argue with.

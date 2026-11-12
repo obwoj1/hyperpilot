@@ -8,17 +8,17 @@
 
 ## 👥 Team Members & Contributions
 
-| Member | GitHub | Role / Focus |
-| :--- | :--- | :--- |
-| **Obaloluwa Wojuade** | [`@obwoj1`](https://github.com/obwoj1) | Project lead · optimization loop & Gemini advisor (`optimize.py`, `search/`) |
-| **Elijah Sow** | [`@elsow1`](https://github.com/elsow1) | Data pipeline & feature engineering (`data.py`, preprocessing in `models.py`) |
-| **Kasaan Dornelus** | [`@KHD-wq`](https://github.com/KHD-wq) | Model architecture & training pipelines (`models.py`, search spaces) |
-| **Tariq Lukis** | [`@taluk1`](https://github.com/taluk1) | MongoDB persistence, experiment tracking & evaluation (`store/`, results) |
-| **Shane Marks** | [`@freewockyy`](https://github.com/freewockyy) | Streamlit UI, visualization, CI/CD & deployment (`app/`, `.github/`) |
+| Member | GitHub |
+| :--- | :--- |
+| **Obaloluwa Wojuade** | [`@obwoj1`](https://github.com/obwoj1) |
+| **Elijah Sow** | [`@elsow1`](https://github.com/elsow1) |
+| **Kasaan Dornelus** | [`@KHD-wq`](https://github.com/KHD-wq) |
+| **Tariq Lukis** | [`@taluk1`](https://github.com/taluk1) |
+| **Shane Marks** | [`@freewockyy`](https://github.com/freewockyy) |
 
-Role ownership
-means *you review PRs touching those files* — not that nobody else may edit them.
-Task board: [`docs/TEAM.md`](docs/TEAM.md).
+Roles and task ownership have not been decided yet — the areas of the codebase
+and the open work are listed unassigned in [`docs/TEAM.md`](docs/TEAM.md) for the
+team to divide up together.
 
 ---
 
