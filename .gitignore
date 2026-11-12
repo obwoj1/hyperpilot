@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets - never commit these
+.env
+*.pem
+service-account*.json
+
+# Generated artifacts: runs, datasets, model binaries
+# git cannot re-include a file inside an excluded directory, so exclude the
+# contents rather than the directory itself.
+artifacts/*
+!artifacts/.gitkeep
+mlruns/
+*.joblib
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Keep the demo GIF but not scratch recordings
+assets/*.mov
+assets/*.mp4
+assets/raw-recording*
