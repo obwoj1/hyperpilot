@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          pip install -e .
+
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Test
+        # No network and no credentials: every test runs against the offline
+        # dataset, the local JSONL store and a stubbed Gemini client.
+        run: pytest --cov=hyperpilot --cov-report=term-missing
+
+      - name: Smoke-run a study end to end
+        run: |
+          python -m hyperpilot.cli run \
+            --dataset breast_cancer --model logistic_regression \
+            --strategy random --trials 4 --folds 2 --local-store --promote
+          python -m hyperpilot.cli champions
+
+      - name: Check the Streamlit app imports
+        run: python -c "import sys; sys.path[:0]=['src','app']; import _shared"
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t hyperpilot:ci .
