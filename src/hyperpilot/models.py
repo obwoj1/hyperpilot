@@ -35,7 +35,12 @@ def build_preprocessor(dataset: Dataset):
     categorical = Pipeline(
         [
             ("impute", SimpleImputer(strategy="most_frequent")),
-            ("onehot", OneHotEncoder(handle_unknown="ignore", min_frequency=0.01)),
+            # sparse_output=False is required: HistGradientBoostingClassifier
+            # rejects sparse input, and one-hot encoding is the only step that
+            # would produce it. Without this, every model family works on
+            # all-numeric data and the boosting one dies the moment a dataset
+            # has a categorical column.
+            ("onehot", OneHotEncoder(handle_unknown="ignore", min_frequency=0.01, sparse_output=False)),
         ]
     )
     return ColumnTransformer(

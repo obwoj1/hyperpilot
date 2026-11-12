@@ -10,13 +10,13 @@
 
 | Member | GitHub | Role / Focus |
 | :--- | :--- | :--- |
-| **Obaloluwa Wojuade** | `@TBD` | Project lead · optimization loop & Gemini advisor (`optimize.py`, `search/`) |
+| **Obaloluwa Wojuade** | [`@obwoj1`](https://github.com/obwoj1) | Project lead · optimization loop & Gemini advisor (`optimize.py`, `search/`) |
 | **Elijah Sow** | [`@elsow1`](https://github.com/elsow1) | Data pipeline & feature engineering (`data.py`, preprocessing in `models.py`) |
 | **Kasaan Dornelus** | [`@KHD-wq`](https://github.com/KHD-wq) | Model architecture & training pipelines (`models.py`, search spaces) |
 | **Tariq Lukis** | [`@taluk1`](https://github.com/taluk1) | MongoDB persistence, experiment tracking & evaluation (`store/`, results) |
 | **Shane Marks** | [`@freewockyy`](https://github.com/freewockyy) | Streamlit UI, visualization, CI/CD & deployment (`app/`, `.github/`) |
 
-One `@TBD` left — Obaloluwa, add your own username. Role ownership
+Role ownership
 means *you review PRs touching those files* — not that nobody else may edit them.
 Task board: [`docs/TEAM.md`](docs/TEAM.md).
 

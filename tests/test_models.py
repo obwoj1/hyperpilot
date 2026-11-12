@@ -47,3 +47,47 @@ def test_cross_validation_is_reproducible(dataset):
     first = cross_validate_params(dataset, "logistic_regression", {"C": 0.5}, **kwargs)
     second = cross_validate_params(dataset, "logistic_regression", {"C": 0.5}, **kwargs)
     assert first["score"] == pytest.approx(second["score"])
+
+
+# --------------------------------------------------------------------------
+# Regression tests: mixed numeric/categorical input.
+#
+# These exist because every other test in this file runs on breast cancer,
+# which has no categorical columns. That gap hid a bug where one-hot encoding
+# produced a sparse matrix and HistGradientBoostingClassifier -- the default
+# model family -- raised on it for every real dataset in the catalogue.
+# --------------------------------------------------------------------------
+@pytest.mark.parametrize("model_name", MODEL_NAMES)
+def test_every_model_family_handles_categorical_columns(mixed_dataset, model_name):
+    out = cross_validate_params(mixed_dataset, model_name, {}, folds=2, seed=0)
+    assert out["score"] > 0.6  # the synthetic signal is learnable
+
+
+def test_preprocessor_output_is_dense(mixed_dataset):
+    """HistGradientBoosting cannot accept sparse input, so nothing may emit it."""
+    import scipy.sparse as sp
+
+    from hyperpilot.models import build_preprocessor
+
+    out = build_preprocessor(mixed_dataset).fit_transform(mixed_dataset.X_train)
+    assert not sp.issparse(out)
+
+
+def test_categorical_dtype_columns_survive_the_pipeline(mixed_dataset):
+    """OpenML hands back pandas `category` dtype; it must not need converting."""
+    assert str(mixed_dataset.X_train["colour"].dtype) == "category"
+    pipeline = build_pipeline(mixed_dataset, "hist_gradient_boosting", {}, seed=0)
+    pipeline.fit(mixed_dataset.X_train, mixed_dataset.y_train)
+    metrics = evaluate_on(pipeline, mixed_dataset.X_test, mixed_dataset.y_test)
+    assert metrics["roc_auc"] > 0.6
+
+
+def test_unseen_category_at_predict_time_is_handled(mixed_dataset):
+    """A category absent from training must not crash serving."""
+    import pandas as pd
+
+    pipeline = build_pipeline(mixed_dataset, "random_forest", {"n_estimators": 100}, seed=0)
+    pipeline.fit(mixed_dataset.X_train, mixed_dataset.y_train)
+    row = mixed_dataset.X_test.head(1).copy()
+    row["colour"] = pd.Series(["chartreuse"], dtype="object")
+    assert 0.0 <= float(pipeline.predict_proba(row)[0, 1]) <= 1.0
