@@ -1,0 +1,199 @@
+"""Shared chart + layout helpers for the Streamlit app.
+
+The series palette is fixed and validated (see docs/UI_NOTES.md): colour is
+assigned to a *strategy*, in slot order, and never cycled. A filter that hides
+a strategy must not repaint the ones left on screen -- so the mapping lives here
+as a constant rather than being derived from whatever happens to be plotted.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Any
+
+# Make `src/` importable whether or not the package was pip-installed.
+_SRC = Path(__file__).resolve().parents[1] / "src"
+if _SRC.exists() and str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+import pandas as pd  # noqa: E402
+import streamlit as st  # noqa: E402
+
+from hyperpilot.config import get_settings  # noqa: E402
+from hyperpilot.models import PRIMARY_METRIC  # noqa: E402
+from hyperpilot.store import get_store  # noqa: E402
+
+# -- design tokens ---------------------------------------------------------
+SURFACE = "#fcfcfb"
+TEXT_PRIMARY = "#0b0b0b"
+TEXT_SECONDARY = "#52514e"
+TEXT_MUTED = "#8a8980"
+GRID = "#e8e7e2"
+
+#: Categorical slots 1-4, in fixed order. Validated for the light surface.
+STRATEGY_COLORS = {
+    "random": "#2a78d6",  # slot 1, blue
+    "optuna": "#eb6834",  # slot 2, orange
+    "gemini": "#1baf7a",  # slot 3, aqua
+    "hybrid": "#eda100",  # slot 4, yellow
+}
+SERIES_1 = STRATEGY_COLORS["random"]
+
+
+def page_setup(title: str, icon: str = "🛩️") -> None:
+    st.set_page_config(page_title=f"HyperPilot - {title}", page_icon=icon, layout="wide")
+
+
+def sidebar_status() -> Any:
+    """Show which backends are actually live. Honesty beats a green dot."""
+    settings = get_settings()
+    store = get_store(settings)
+    with st.sidebar:
+        st.caption("Backends")
+        st.write(
+            f"**Experiment store:** `{store.backend}`"
+            + ("" if store.backend == "mongodb" else "  \n_(set `MONGODB_URI` for Atlas)_")
+        )
+        if settings.use_gemini:
+            st.write(f"**Gemini advisor:** live (`{settings.gemini_model}`)")
+        else:
+            st.write("**Gemini advisor:** not configured  \n_(set `GEMINI_API_KEY`)_")
+        st.caption(f"Objective: {PRIMARY_METRIC} · promotion margin {settings.promotion_margin}")
+    return store
+
+
+def _base_layout(fig, *, height: int = 420, y_title: str = "", x_title: str = ""):
+    """Recessive axes and grid, one y-axis, legend above the plot."""
+    fig.update_layout(
+        height=height,
+        paper_bgcolor=SURFACE,
+        plot_bgcolor=SURFACE,
+        margin=dict(l=56, r=96, t=48, b=48),
+        font=dict(color=TEXT_SECONDARY, size=13),
+        hovermode="x unified",
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            x=0,
+            bgcolor="rgba(0,0,0,0)",
+            font=dict(color=TEXT_SECONDARY),
+        ),
+    )
+    fig.update_xaxes(
+        title=dict(text=x_title, font=dict(color=TEXT_MUTED)),
+        showgrid=False,
+        zeroline=False,
+        linecolor=GRID,
+        ticks="outside",
+        tickcolor=GRID,
+        tickfont=dict(color=TEXT_MUTED),
+    )
+    fig.update_yaxes(
+        title=dict(text=y_title, font=dict(color=TEXT_MUTED)),
+        gridcolor=GRID,
+        zeroline=False,
+        linecolor="rgba(0,0,0,0)",
+        tickfont=dict(color=TEXT_MUTED),
+    )
+    return fig
+
+
+def convergence_chart(curves: dict[str, list[float]], *, metric: str = PRIMARY_METRIC):
+    """Best-score-so-far per trial, one line per strategy.
+
+    Direct end-labels as well as a legend: two of the four series sit below 3:1
+    against the surface, so identity must not rest on colour alone.
+    """
+    import plotly.graph_objects as go
+
+    fig = go.Figure()
+    for name, curve in curves.items():
+        colour = STRATEGY_COLORS.get(name, SERIES_1)
+        x = list(range(1, len(curve) + 1))
+        fig.add_trace(
+            go.Scatter(
+                x=x,
+                y=curve,
+                name=name,
+                mode="lines+markers",
+                line=dict(color=colour, width=2, shape="hv"),
+                marker=dict(color=colour, size=8, line=dict(color=SURFACE, width=2)),
+                hovertemplate=f"<b>{name}</b><br>trial %{{x}}<br>{metric} %{{y:.4f}}<extra></extra>",
+            )
+        )
+        if curve:
+            fig.add_annotation(
+                x=x[-1],
+                y=curve[-1],
+                text=f" {name} {curve[-1]:.4f}",
+                showarrow=False,
+                xanchor="left",
+                font=dict(color=TEXT_SECONDARY, size=12),
+            )
+    return _base_layout(fig, y_title=f"best {metric} so far", x_title="trial")
+
+
+def trial_scatter(trials: pd.DataFrame, *, metric: str = PRIMARY_METRIC):
+    """Per-trial score for a single study, with the winner ringed and labelled."""
+    import plotly.graph_objects as go
+
+    done = trials[trials["score"].notna()]
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=done["trial_number"],
+            y=done["score"],
+            mode="markers",
+            name="trial",
+            marker=dict(color=SERIES_1, size=10, line=dict(color=SURFACE, width=2)),
+            customdata=done[["source"]].to_numpy(),
+            hovertemplate=f"trial %{{x}}<br>{metric} %{{y:.4f}}<br>proposed by %{{customdata[0]}}<extra></extra>",
+        )
+    )
+    if not done.empty:
+        best = done.loc[done["score"].idxmax()]
+        fig.add_annotation(
+            x=best["trial_number"],
+            y=best["score"],
+            text=f"best {best['score']:.4f}",
+            showarrow=True,
+            arrowhead=0,
+            arrowcolor=TEXT_MUTED,
+            ax=0,
+            ay=-32,
+            font=dict(color=TEXT_PRIMARY, size=12),
+        )
+    failed = trials[trials["score"].isna()]
+    if not failed.empty:
+        fig.add_trace(
+            go.Scatter(
+                x=failed["trial_number"],
+                y=[done["score"].min() if not done.empty else 0] * len(failed),
+                mode="markers",
+                name="failed",
+                marker=dict(color=TEXT_MUTED, size=9, symbol="x"),
+                hovertemplate="trial %{x} failed<extra></extra>",
+            )
+        )
+    return _base_layout(fig, height=360, y_title=metric, x_title="trial")
+
+
+def trials_table(trials: list[dict[str, Any]]) -> pd.DataFrame:
+    """Flatten trial records into the table view that backs every chart."""
+    rows = []
+    for t in trials:
+        row = {
+            "trial": t.get("trial_number"),
+            "score": t.get("score"),
+            "std": t.get("score_std"),
+            "source": t.get("source"),
+            "seconds": t.get("duration_s"),
+            "status": t.get("status"),
+        }
+        for k, v in (t.get("params") or {}).items():
+            row[f"p:{k}"] = v
+        row["rationale"] = t.get("rationale", "")
+        rows.append(row)
+    return pd.DataFrame(rows)

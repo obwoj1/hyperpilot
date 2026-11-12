@@ -1,0 +1,16 @@
+# The charts use a palette validated against this light surface, so the theme is
+# pinned rather than left to the viewer's OS setting. If you add a dark theme,
+# re-step the series colours for the dark surface first (see docs/UI_NOTES.md).
+[theme]
+base = "light"
+backgroundColor = "#fcfcfb"
+secondaryBackgroundColor = "#f3f2ef"
+textColor = "#0b0b0b"
+primaryColor = "#2a78d6"
+font = "sans serif"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
