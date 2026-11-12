@@ -1,0 +1,73 @@
+"""The search-space contract: sampling stays in bounds, coercion is total."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from hyperpilot.spaces import (
+    MODEL_NAMES,
+    SEARCH_SPACES,
+    coerce_params,
+    describe_space,
+    get_space,
+    sample_params,
+    validate_space,
+)
+
+
+@pytest.mark.parametrize("model_name", MODEL_NAMES)
+def test_every_declared_space_is_wellformed(model_name):
+    validate_space(get_space(model_name))
+
+
+@pytest.mark.parametrize("model_name", MODEL_NAMES)
+def test_sampling_respects_bounds_and_types(model_name):
+    space = get_space(model_name)
+    rng = np.random.default_rng(0)
+    for _ in range(200):
+        params = sample_params(space, rng)
+        assert set(params) == set(space)
+        for name, value in params.items():
+            spec = space[name]
+            if spec["type"] == "float":
+                assert isinstance(value, float)
+                assert spec["low"] <= value <= spec["high"]
+            elif spec["type"] == "int":
+                assert isinstance(value, int)
+                assert spec["low"] <= value <= spec["high"]
+            else:
+                assert value in spec["choices"]
+
+
+def test_coerce_clips_out_of_range_values():
+    space = {"lr": {"type": "float", "low": 0.01, "high": 0.5, "log": True}}
+    assert coerce_params(space, {"lr": 99.0})["lr"] == 0.5
+    assert coerce_params(space, {"lr": 1e-9})["lr"] == 0.01
+
+
+def test_coerce_rounds_ints_and_drops_unknown_keys():
+    space = {"n": {"type": "int", "low": 1, "high": 10}}
+    assert coerce_params(space, {"n": 4.7}) == {"n": 5}
+    assert coerce_params(space, {"nope": 3}) == {}
+
+
+def test_coerce_handles_bad_categoricals_and_string_none():
+    space = {"mf": {"type": "categorical", "choices": ["sqrt", "log2", None]}}
+    assert coerce_params(space, {"mf": "banana"})["mf"] == "sqrt"
+    assert coerce_params(space, {"mf": "None"})["mf"] is None
+    assert coerce_params(space, {"mf": "log2"})["mf"] == "log2"
+
+
+def test_coerce_survives_garbage_values():
+    space = get_space("random_forest")
+    garbage = {"n_estimators": "lots", "max_depth": None, "min_samples_leaf": [1, 2]}
+    # Nothing raises, and nothing unusable comes out the other side.
+    assert coerce_params(space, garbage) == {}
+
+
+@pytest.mark.parametrize("model_name", MODEL_NAMES)
+def test_description_mentions_every_parameter(model_name):
+    text = describe_space(SEARCH_SPACES[model_name])
+    for name in SEARCH_SPACES[model_name]:
+        assert name in text
