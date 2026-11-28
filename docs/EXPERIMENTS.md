@@ -200,3 +200,65 @@ third of kc1's headroom.
 
 The full comparison is being run on `electricity` with the same protocol as
 kc1: four strategies, 25 trials, three seeds.
+
+## The electricity run is contaminated, and so is part of kc1 (2026-11-28)
+
+`electricity`, same protocol as kc1. The means:
+
+| Strategy | best CV | test | attempts to baseline | reached | seconds |
+| :--- | ---: | ---: | ---: | :---: | ---: |
+| `random` | 0.9344 | 0.9532 | 13.0 | 3/3 | 162 |
+| `optuna` | 0.9345 | 0.9543 | 15.0 | 2/3 | 158 |
+| `gemini` | 0.9344 | 0.9532 | 14.3 | 3/3 | 387 |
+| `hybrid` | 0.9348 | 0.9539 | **9.7** | 3/3 | 213 |
+
+**Do not report the LLM arms from this run.** `advisor_stats` says why:
+
+| Seed | `gemini` api_calls | `gemini` fallback_random | `hybrid` api_calls |
+| ---: | ---: | ---: | ---: |
+| 472 | 3 | 13 | 0 |
+| 1 | 0 | 25 | 0 |
+| 2 | 0 | 25 | 0 |
+
+Every failure is `429 RESOURCE_EXHAUSTED` - the Gemini free-tier quota, spent
+by the kc1 run earlier the same day. On seeds 1 and 2 the `gemini` arm made
+**zero** API calls: all 25 trials were random draws. That is why its numbers are
+identical to `random` to four decimal places on those seeds. It is not a
+coincidence and it is not an LLM result.
+
+The guardrail did exactly what it was built to do. Every fallback is counted and
+labelled `gemini:fallback-random`, which is how this was caught within minutes
+of the run finishing rather than ending up on a slide.
+
+### The kc1 headline needs the same caveat
+
+Checking the same field on the kc1 studies:
+
+| Seed | `gemini` api_calls | `gemini` fallback_random | `hybrid` fallback_random |
+| ---: | ---: | ---: | ---: |
+| 472 | 6 | 3 | 0 |
+| 1 | 6 | 1 | 2 |
+| 2 | 4 | 9 | 1 |
+
+Proposals arrive in batches of four, so six calls is roughly 24 proposals: seeds
+472 and 1 are mostly genuine, with 3 and 1 trials of 25 falling back. **Seed 2 is
+not**: four calls is about 16 proposals against 9 random draws, so over a third
+of that arm was random search wearing a label.
+
+`CLAUDE.md` says to check `fallback_random == 0` before trusting a Gemini arm.
+Strictly applied, none of these runs passes. The kc1 result is better described
+as *mostly* genuine with a known contamination rate, and seed 2 should carry an
+asterisk or be re-run.
+
+### What has to happen
+
+1. **Re-run both experiments once the quota resets** (the Gemini free tier is a
+   daily allowance), with a slower pace or retry-with-backoff on 429 so a
+   rate limit does not silently become a random draw.
+2. **Add backoff to the advisor.** A 429 is not a permanent failure and should
+   not be treated as one; waiting and retrying is the correct response, and the
+   current code gives up immediately.
+3. **Watch the quota during the live demo.** The deployed app shares the same
+   key. If it is exhausted on the day, the Gemini strategy will fall back to
+   random in front of the room - correctly labelled, but not the demo anyone
+   wants.
