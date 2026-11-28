@@ -24,7 +24,7 @@ team to divide up together.
 
 ## 🚀 Live Demo
 
-* **Application URL:** _TBD — deploy before the presentation, see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)_
+* **Application URL:** **<https://hyperpilot.streamlit.app/>**
 * *Note: This live demo must be fully functional and accessible during the live project presentation.*
 
 ### 🎥 Project Walkthrough
