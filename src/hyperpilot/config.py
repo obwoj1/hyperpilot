@@ -47,7 +47,7 @@ class Settings:
 
     # --- Gemini advisor ----------------------------------------------
     gemini_api_key: str | None = field(default_factory=lambda: os.getenv("GEMINI_API_KEY"))
-    gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-2.5-flash"))
+    gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-3.8-flash"))
     gemini_enabled: bool = field(default_factory=lambda: _env_flag("HYPERPILOT_GEMINI_ENABLED", True))
 
     # --- Claude advisor ----------------------------------------------

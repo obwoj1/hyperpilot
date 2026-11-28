@@ -38,7 +38,7 @@ DATASETS: dict[str, dict] = {
         "label": "KC1 software defects (OpenML 1067, 2.1k rows)",
         "offline": False,
         "openml_id": 1067,
-        "positive_class": "true",
+        "positive_class": "True",
     },
     "jasmine": {
         "label": "Jasmine (OpenML 41143, 3k rows, mostly categorical)",
@@ -115,15 +115,30 @@ def _fetch_raw(name: str) -> tuple[pd.DataFrame, pd.Series, str]:
     from sklearn.datasets import fetch_openml
 
     DATA_HOME.mkdir(parents=True, exist_ok=True)
-    bunch = fetch_openml(
-        data_id=spec["openml_id"],
-        as_frame=True,
-        data_home=str(DATA_HOME),
-        parser="auto",
-    )
+    kwargs = dict(data_id=spec["openml_id"], as_frame=True, data_home=str(DATA_HOME))
+    try:
+        bunch = fetch_openml(parser="auto", **kwargs)
+    except TypeError:
+        # scikit-learn's pandas ARFF parser raises inside strip_single_quotes
+        # when a nominal attribute's categories are ints or bools (kc1's target
+        # is boolean). The older liac-arff parser handles those, so fall back
+        # rather than lose the dataset.
+        bunch = fetch_openml(parser="liac-arff", **kwargs)
+
     X = bunch.data
-    raw_y = bunch.target.astype(str).str.strip()
-    positive = spec["positive_class"]
+    # str() per element, not .astype(str): OpenML targets come back as pandas
+    # `category` dtype whose categories may be ints or bools, and astype(str)
+    # leaves them categorical, so the .str accessor blows up on a non-string.
+    raw_y = pd.Series([str(v).strip() for v in np.asarray(bunch.target)], name="target")
+    labels = sorted(raw_y.unique())
+    if len(labels) != 2:
+        raise ValueError(f"{name}: expected a binary target, found {len(labels)} classes")
+
+    # Match the declared positive class case-insensitively, because the same
+    # label arrives as "true"/"True" depending on which parser ran.
+    declared = str(spec["positive_class"]).strip()
+    lookup = {label.lower(): label for label in labels}
+    positive = lookup.get(declared.lower(), labels[-1])
     y = (raw_y == positive).astype(int).rename("target")
     return X, y, positive
 

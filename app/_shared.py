@@ -17,6 +17,7 @@ _SRC = Path(__file__).resolve().parents[1] / "src"
 if _SRC.exists() and str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
+import _theme  # noqa: E402
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
@@ -44,6 +45,7 @@ SERIES_1 = "#1e40af"
 
 def page_setup(title: str, icon: str = "🛩️") -> None:
     st.set_page_config(page_title=f"HyperPilot - {title}", page_icon=icon, layout="wide")
+    _theme.inject()
 
 
 def sidebar_status() -> Any:
