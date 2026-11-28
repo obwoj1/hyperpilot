@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
+from _theme import hero
 
 from _shared import page_setup, sidebar_status
 
@@ -14,15 +15,15 @@ page_setup("Registry", "🚦")
 store = sidebar_status()
 registry = Registry()
 
-st.title("Model registry")
-st.caption(
-    "A candidate becomes champion only by beating the incumbent on the validation split "
-    "by the configured margin. Rejected candidates are archived, not deleted."
+hero(
+    "A model ships only if it <em>earns</em> it.",
+    "A new model replaces the current one only by beating it on data neither has seen, by a real "
+    "margin. Losers are archived rather than deleted, and any promotion can be undone in one click.",
 )
 
 keys = registry.keys()
 if not keys:
-    st.info("Nothing registered yet. Run a study and press **Submit to registry**.")
+    st.info("Nothing here yet. Run a study and press **Submit**.")
     st.stop()
 
 key = st.selectbox("Registry key", keys)

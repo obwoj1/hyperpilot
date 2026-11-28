@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
+from _theme import hero
 
 from _shared import page_setup, sidebar_status, trial_scatter, trials_table
 
@@ -12,13 +13,17 @@ from hyperpilot.models import PRIMARY_METRIC
 page_setup("Leaderboard", "🗂️")
 store = sidebar_status()
 
-st.title("Leaderboard")
+hero(
+    "Every run, <em>kept</em>.",
+    "Nothing is thrown away. Each attempt is recorded with the settings it used, the score it got "
+    "and who proposed it - so any number on this site can be traced back to the run that produced it.",
+)
 st.caption(f"Served from the `{store.backend}` experiment store.")
 
 studies = store.list_studies(limit=200)
 
 if not studies:
-    st.info("No studies recorded yet. Run one from the home page first.")
+    st.info("Nothing recorded yet. Run a study from **Run a study** first.")
     st.stop()
 
 frame = pd.DataFrame(

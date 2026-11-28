@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
+from _theme import hero
 
 from _shared import page_setup, sidebar_status
 
@@ -15,15 +16,15 @@ page_setup("Predict", "🔮")
 sidebar_status()
 registry = Registry()
 
-st.title("Predict with the champion")
-st.caption(
-    "The registry artifact is a full pipeline, preprocessing included, so what runs here is "
-    "exactly what was scored during the study. No separate serving-time feature code."
+hero(
+    "Try the <em>winning</em> model.",
+    "Change the values below and the current champion scores them live. What runs here is the exact "
+    "model that was tested - preprocessing included - not a re-implementation of it.",
 )
 
 keys = registry.keys()
 if not keys:
-    st.info("Nothing registered yet. Run a study and submit it to the registry first.")
+    st.info("No champion yet. Run a study and submit it first.")
     st.stop()
 
 key = st.selectbox("Champion", keys)

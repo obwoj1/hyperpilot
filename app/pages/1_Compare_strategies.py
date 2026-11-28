@@ -1,12 +1,15 @@
-"""Head-to-head: the same budget and the same data split, four advisors.
+"""Head-to-head: the same budget and the same data split, every advisor.
 
-This page is the project's actual evidence. Everything else is plumbing.
+This page is the project's actual evidence. Everything else is plumbing, so
+it is written to be read from the back of a room: the verdict first, the
+chart second, the table for anyone who wants to check the working.
 """
 
 from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
+from _theme import hero, section, verdict
 
 from _shared import convergence_chart, page_setup, sidebar_status
 
@@ -16,32 +19,51 @@ from hyperpilot.optimize import compare_strategies
 from hyperpilot.search import STRATEGY_LABELS
 from hyperpilot.spaces import MODEL_NAMES
 
+FRIENDLY = {
+    "random": "Random guessing",
+    "optuna": "Statistical search",
+    "gemini": "AI advisor - Gemini",
+    "claude": "AI advisor - Claude",
+    "hybrid": "AI, then statistics",
+}
+
 page_setup("Compare strategies", "📊")
 store = sidebar_status()
 
-st.title("Compare strategies")
-st.caption(
-    "Every strategy sees the same split, the same search space and the same trial budget. "
-    "The only difference is which configurations get proposed."
+hero(
+    "Which one gets there <em>first</em>?",
+    "Same data, same model, same number of attempts. The only thing that changes is who picks the "
+    "settings. Whoever reaches a good model in the fewest attempts wins - because every attempt is "
+    "compute somebody pays for.",
 )
 
+section("01", "Set up the race")
 choices = dataset_choices()
-c1, c2, c3, c4 = st.columns(4)
+c1, c2, c3 = st.columns([2, 1, 1])
 dataset = c1.selectbox("Dataset", [c[0] for c in choices], format_func=lambda k: dict(choices)[k])
-model = c2.selectbox("Model family", MODEL_NAMES, index=MODEL_NAMES.index("hist_gradient_boosting"))
-n_trials = c3.slider("Trials per strategy", 4, 30, 12)
-strategies = c4.multiselect("Strategies", list(STRATEGY_LABELS), default=["random", "optuna", "hybrid"])
+n_trials = c2.slider("Attempts each", 4, 30, 12)
+with c3:
+    with st.expander("Advanced"):
+        model = st.selectbox("Model family", MODEL_NAMES, index=MODEL_NAMES.index("hist_gradient_boosting"))
 
-if st.button("Run comparison", type="primary", disabled=not strategies):
+strategies = st.multiselect(
+    "Who is racing?",
+    list(STRATEGY_LABELS),
+    default=["random", "optuna", "hybrid"],
+    format_func=lambda k: FRIENDLY.get(k, k),
+)
+
+if st.button("Run the comparison", type="primary", disabled=not strategies):
     total = len(strategies) * n_trials
     bar = st.progress(0.0, text="starting...")
     done = {"n": 0}
 
     def on_trial(record: dict) -> None:
         done["n"] += 1
-        bar.progress(done["n"] / total, text=f"trial {done['n']}/{total} ({record['strategy']})")
+        who = FRIENDLY.get(record["strategy"], record["strategy"])
+        bar.progress(done["n"] / total, text=f"attempt {done['n']} of {total} · {who}")
 
-    with st.spinner("Running..."):
+    with st.spinner("Running the race..."):
         st.session_state["comparison"] = compare_strategies(
             strategies=strategies,
             dataset=dataset,
@@ -58,41 +80,80 @@ if results:
     baseline = results.get("random")
     target = baseline.best_score if baseline and baseline.best_score else None
 
+    section("02", "The verdict")
+
+    # Who reached the baseline's final score soonest?
+    reached = {
+        name: res.trials_to_target(target)
+        for name, res in results.items()
+        if target and name != "random" and res.trials_to_target(target)
+    }
+    random_cost = baseline.trials_to_target(target) if baseline and target else None
+
+    if reached and random_cost:
+        winner = min(reached, key=lambda k: reached[k])
+        cost = reached[winner]
+        saved = round(100 * (random_cost - cost) / random_cost)
+        if saved > 0:
+            verdict(
+                f"{cost} attempts, not {random_cost}.",
+                f"<b>{FRIENDLY.get(winner, winner)}</b> matched random guessing's best score after "
+                f"{cost} attempts. Random guessing needed {random_cost}. That is <b>{saved}% less "
+                f"compute</b> for the same quality of model.",
+            )
+        else:
+            verdict(
+                "No advantage this run.",
+                f"Nothing beat random guessing, which reached its best score in {random_cost} attempts. "
+                "On a clean experimental design that is a real result, not a failure - report it.",
+                flat=True,
+            )
+    else:
+        verdict(
+            "Nothing matched the baseline.",
+            "No strategy reached random guessing's final score within the budget. Try more attempts, "
+            "or a dataset where tuning actually moves the score.",
+            flat=True,
+        )
+
     st.plotly_chart(
         convergence_chart({name: res.score_curve() for name, res in results.items()}),
         use_container_width=True,
     )
+    st.caption(
+        "Each line is the best score found so far. Higher and further left is better: it means a good "
+        "model was found with fewer attempts."
+    )
 
+    section("03", "The numbers")
     rows = []
     for name, res in results.items():
         rows.append(
             {
-                "strategy": name,
-                f"best CV {PRIMARY_METRIC}": res.best_score,
-                f"validation {PRIMARY_METRIC}": res.val_metrics.get(PRIMARY_METRIC),
-                f"test {PRIMARY_METRIC}": res.test_metrics.get(PRIMARY_METRIC),
-                "trials to match random": res.trials_to_target(target) if target else None,
-                "seconds": res.duration_s,
+                "Strategy": FRIENDLY.get(name, name),
+                "Best score": res.best_score,
+                "Held-out check": res.val_metrics.get(PRIMARY_METRIC),
+                "Final honest score": res.test_metrics.get(PRIMARY_METRIC),
+                "Attempts to match random": res.trials_to_target(target) if target else None,
+                "Seconds": round(res.duration_s, 1),
                 "study_id": res.study_id,
             }
         )
     frame = pd.DataFrame(rows)
-    st.markdown("**Results**")
     st.dataframe(frame, use_container_width=True, hide_index=True)
     st.caption(
-        "*trials to match random* = how many trials each strategy needed to reach random "
-        "search's final best score. Lower is better; blank means it never got there."
+        "*Attempts to match random* is the headline number: how many tries each strategy needed to "
+        "reach random guessing's final best score. Lower is better; blank means it never got there."
     )
     st.download_button(
-        "Download comparison as CSV",
+        "Download as CSV",
         frame.to_csv(index=False).encode(),
         file_name=f"comparison-{dataset}-{model}.csv",
         mime="text/csv",
     )
 
-    notes = {name: res.advisor_note for name, res in results.items() if res.advisor_note}
-    for name, note in notes.items():
+    for name, note in ((n, r.advisor_note) for n, r in results.items() if r.advisor_note):
         if "falling back" in note or "failing" in note:
-            st.warning(f"`{name}`: {note}")
+            st.warning(f"**{FRIENDLY.get(name, name)}**: {note}")
 else:
-    st.info("Pick strategies above and press **Run comparison**.")
+    st.info("Choose who is racing, then press **Run the comparison**.")

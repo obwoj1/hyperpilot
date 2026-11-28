@@ -264,6 +264,29 @@ hr { border-color: var(--hp-border); }
 /* the sidebar is collapsed by default now; keep it usable if opened */
 [data-testid="stSidebar"] { border-right: 1px solid var(--hp-border); }
 
+/* ================= verdict banner ================= */
+.hp-verdict {
+  border: 1px solid var(--hp-border); border-left: 4px solid var(--hp-accent);
+  border-radius: 14px; padding: 24px 28px; margin: 8px 0 26px;
+  background: linear-gradient(100deg, var(--hp-accent-soft) 0%, var(--hp-card) 55%);
+}
+.hp-verdict .big {
+  font-family: 'Fira Code', monospace; font-size: 2.3rem; font-weight: 500;
+  color: var(--hp-ink); line-height: 1.05; letter-spacing: -.02em;
+}
+.hp-verdict .sub { color: var(--hp-body); margin-top: 8px; font-size: 1rem; max-width: 70ch; }
+.hp-verdict.flat { border-left-color: var(--hp-muted); background: var(--hp-surface); }
+
+/* ================= plain card ================= */
+.hp-card {
+  background: var(--hp-card); border: 1px solid var(--hp-border);
+  border-radius: 14px; padding: 20px 22px; height: 100%;
+  transition: transform .18s var(--hp-ease), box-shadow .18s var(--hp-ease);
+}
+.hp-card:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(15,23,42,.07); }
+.hp-card h4 { margin: 0 0 6px; font-size: .98rem; color: var(--hp-ink); }
+.hp-card p { margin: 0; font-size: .9rem; color: var(--hp-body); }
+
 /* ---- respect the OS setting ---- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -311,3 +334,17 @@ def section(number: str, title: str) -> None:
         f'<div class="hp-section"><span class="n">{number}</span><h2>{title}</h2></div>',
         unsafe_allow_html=True,
     )
+
+
+def verdict(headline: str, detail: str, *, flat: bool = False) -> None:
+    """The one sentence a viewer should leave with."""
+    klass = "hp-verdict flat" if flat else "hp-verdict"
+    st.markdown(
+        f'<div class="{klass}"><div class="big">{headline}</div><div class="sub">{detail}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def card(title: str, body: str) -> None:
+    """A bordered explanation card."""
+    st.markdown(f'<div class="hp-card"><h4>{title}</h4><p>{body}</p></div>', unsafe_allow_html=True)
