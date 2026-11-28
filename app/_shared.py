@@ -25,20 +25,21 @@ from hyperpilot.models import PRIMARY_METRIC  # noqa: E402
 from hyperpilot.store import get_store  # noqa: E402
 
 # -- design tokens ---------------------------------------------------------
-SURFACE = "#fcfcfb"
-TEXT_PRIMARY = "#0b0b0b"
-TEXT_SECONDARY = "#52514e"
-TEXT_MUTED = "#8a8980"
-GRID = "#e8e7e2"
+SURFACE = "#ffffff"
+TEXT_PRIMARY = "#0f172a"
+TEXT_SECONDARY = "#475569"
+TEXT_MUTED = "#94a3b8"
+GRID = "#e2e8f0"
 
 #: Categorical slots 1-4, in fixed order. Validated for the light surface.
 STRATEGY_COLORS = {
-    "random": "#2a78d6",  # slot 1, blue
-    "optuna": "#eb6834",  # slot 2, orange
-    "gemini": "#1baf7a",  # slot 3, aqua
-    "hybrid": "#eda100",  # slot 4, yellow
+    "random": "#94a3b8",  # baseline, deliberately recessive slate
+    "optuna": "#eb6834",  # classical baseline, orange
+    "claude": "#1e40af",  # default LLM advisor, deep blue
+    "gemini": "#1baf7a",  # second LLM advisor, aqua
+    "hybrid": "#d97706",  # LLM warm-start then TPE, amber
 }
-SERIES_1 = STRATEGY_COLORS["random"]
+SERIES_1 = "#1e40af"
 
 
 def page_setup(title: str, icon: str = "🛩️") -> None:
@@ -55,10 +56,16 @@ def sidebar_status() -> Any:
             f"**Experiment store:** `{store.backend}`"
             + ("" if store.backend == "mongodb" else "  \n_(set `MONGODB_URI` for Atlas)_")
         )
+        default = settings.llm_provider
+        if settings.use_claude:
+            st.write(f"**Claude advisor:** live (`{settings.anthropic_model}`)")
+        else:
+            st.write("**Claude advisor:** not configured  \n_(set `ANTHROPIC_API_KEY`)_")
         if settings.use_gemini:
             st.write(f"**Gemini advisor:** live (`{settings.gemini_model}`)")
         else:
             st.write("**Gemini advisor:** not configured  \n_(set `GEMINI_API_KEY`)_")
+        st.write(f"**Default LLM:** `{default}`")
         st.caption(f"Objective: {PRIMARY_METRIC} · promotion margin {settings.promotion_margin}")
     return store
 
