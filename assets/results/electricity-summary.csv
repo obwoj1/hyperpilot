@@ -1,5 +1,5 @@
-strategy,best_cv,validation,test,attempts_to_baseline,seeds_reached,seconds
-random,0.9344,0.9471,0.9532,13.0,3/3,161.6
-optuna,0.9345,0.9475,0.9543,15.0,2/3,158.4
-gemini,0.9344,0.9471,0.9532,14.3,3/3,386.5
-hybrid,0.9348,0.9476,0.9539,9.7,3/3,213.0
+strategy,best_cv,validation,test,attempts_to_baseline,seeds_reached,seconds,per_seed_cost
+random,0.9344,0.9471,0.9532,13.0,3/3,168.2,22 13 4
+optuna,0.9345,0.9475,0.9543,15.0,2/3,160.0,- 10 20
+claude,0.9354,0.9468,0.9544,2.0,1/3,301.1,- 2 -
+hybrid,0.9348,0.9490,0.9540,11.0,2/3,246.2,20 2 -

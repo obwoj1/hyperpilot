@@ -109,23 +109,28 @@ test score an honest estimate instead of a number the search already optimized f
 ## 🧠 Model Architecture & Training
 
 * **Algorithm:** Three tunable model families — Histogram Gradient Boosting (primary), Random Forest, and L2 Logistic Regression — each wrapped in a full preprocessing pipeline (median/most-frequent imputation, standard scaling, one-hot encoding of categoricals).
-* **Frameworks Used:** scikit-learn (models, CV, metrics) · Optuna (TPE sampler) · Google Gemini via `google-genai` (proposal generation) · MongoDB (experiment metadata) · Streamlit + Plotly (interface) · FastAPI (serving endpoint)
-* **Training Process:** Each *trial* is one configuration scored by 3-fold stratified cross-validated ROC-AUC on the training split. A *study* is N trials under one strategy. The four strategies share one search-space definition, one objective function and one data split, so the only variable is which configurations get proposed:
+* **Frameworks Used:** scikit-learn (models, CV, metrics) · Optuna (TPE sampler) · Claude via the `anthropic` SDK and Google Gemini via `google-genai` (proposal generation) · MongoDB (experiment metadata) · Streamlit + Plotly (interface) · FastAPI (serving endpoint)
+* **Training Process:** Each *trial* is one configuration scored by 3-fold stratified cross-validated ROC-AUC on the training split. A *study* is N trials under one strategy. The five strategies share one search-space definition, one objective function and one data split, so the only variable is which configurations get proposed:
 
 | Strategy | How the next configuration is chosen |
 | :--- | :--- |
 | `random` | uniform draw from the declared space — the baseline every claim is measured against |
 | `optuna` | Optuna TPE in ask-and-tell mode |
-| `gemini` | Gemini is shown the space, the dataset summary and the ranked history, and returns a batch of JSON configurations |
-| `hybrid` | Gemini proposes the first 6 configurations, then TPE takes over with those trials already in its surrogate |
+| `claude` | Claude is shown the space, the dataset summary and the ranked history, and returns a batch of JSON configurations |
+| `gemini` | the same prompt and the same guardrails, sent to Gemini — a second LLM arm, so a result is not one vendor's quirk |
+| `hybrid` | the LLM proposes the first 6 configurations, then TPE takes over with those trials already in its surrogate |
 
 **LLM guardrails.** The model's reply is treated as hostile input: markdown
 fences and surrounding prose are stripped, unknown keys are dropped, numbers are
 clipped into their declared range, bad categoricals snap to a legal choice, and
 duplicates are rejected. A hallucinated `n_estimators: 99999` becomes `700` —
 not a crash and not an eight-hour fit. If the API key is missing or a call fails,
-that trial is a random draw labelled `gemini:fallback-random`, so the
-leaderboard never credits the model for a result it did not produce.
+that trial is a random draw labelled `<provider>:fallback-random`, so the
+leaderboard never credits the model for a result it did not produce. Rate limits
+are retried with exponential backoff before they are allowed to become a
+fallback, and both the retries and the fallbacks are counted in `advisor_stats`.
+**This is not decoration: it caught a quota outage that had silently turned two
+published runs into random search.** See `docs/EXPERIMENTS.md`.
 
 **Deployment gate.** `registry.submit()` refits the winner, scores it on the
 validation split, and promotes it over the current champion *only* if it wins by
@@ -142,56 +147,85 @@ proposal: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DECISIONS.md
 ## 📈 Evaluation & Results
 
 **Headline experiment** — `kc1` (NASA software defects), `hist_gradient_boosting`,
-25 trials per strategy, **mean over 3 seeds** (472, 1, 2). Per-seed output in
-[`assets/results/`](assets/results/), summary in
-[`kc1-summary.csv`](assets/results/kc1-summary.csv).
+25 trials per strategy, **3 seeds** (472, 1, 2). Every LLM trial in this table was
+a real API call: `fallback_random = 0` on all six LLM studies. Per-seed output in
+[`assets/results/`](assets/results/).
 
-| Strategy | Best CV ROC-AUC | Validation | Test | **Attempts to match random** | Reached it | Seconds |
-| :--- | ---: | ---: | ---: | ---: | :---: | ---: |
-| `random` | 0.7904 | 0.8224 | 0.7973 | 12.0 | 3/3 | 70 |
-| `optuna` | 0.7941 | 0.8239 | 0.8016 | **6.0** | 2/3 | 45 |
-| `gemini` | 0.7940 | 0.8195 | 0.7993 | 8.0 | **3/3** | 542 |
-| `hybrid` | 0.7930 | **0.8262** | 0.8012 | 11.7 | 3/3 | 280 |
+| Strategy | Test ROC-AUC | **Attempts to match random** | Per-seed | Reached it | Seconds |
+| :--- | ---: | ---: | :--- | :---: | ---: |
+| `random` | 0.7973 | 12.0 | 21, 12, 3 | 3/3 | 64 |
+| `optuna` | 0.8016 | 6.0 | 2, —, 10 | 2/3 | **39** |
+| `claude` | **0.8017** | **5.3** | 3, 3, 10 | **3/3** | 74 |
+| `hybrid` | 0.7994 | 5.5 | 3, 8, — | 2/3 | 62 |
+
+**Second dataset** — `electricity`, same protocol. This one is a **null result**,
+and it is here because leaving it out would be dishonest:
+
+| Strategy | Test ROC-AUC | Attempts to match random | Per-seed | Reached it | Seconds |
+| :--- | ---: | ---: | :--- | :---: | ---: |
+| `random` | 0.9532 | 13.0 | 4, 22, 13 | **3/3** | 168 |
+| `optuna` | 0.9543 | 15.0 | 20, —, 10 | 2/3 | **160** |
+| `claude` | 0.9544 | 2.0 | —, —, 2 | 1/3 | 301 |
+| `hybrid` | 0.9540 | 11.0 | —, 20, 2 | 2/3 | 246 |
 
 **What this says.**
 
-1. **Final scores are a tie.** All four land within 0.004 ROC-AUC of each other
-   on the test split. That is the premise holding: given enough budget, every
-   strategy converges. The interesting axis is not *how good*, it is *how fast*.
-2. **Gemini is the only advisor that beat the baseline on every seed.** It
-   reached random search's best score in 8.0 attempts on average against random's
-   12.0 — **a third fewer** — and it did so 3 times out of 3.
-3. **TPE is faster when it works and sometimes does not work.** 6.0 attempts
-   averaged over the two seeds where it got there, but on seed 1 it never matched
-   the baseline inside 25 trials. A single-seed experiment would have reported
-   "TPE wins by 10x" and been wrong.
-4. **The LLM is expensive in wall clock.** 542 seconds against TPE's 45, almost
-   all of it API latency. Trials saved are not seconds saved, and a fair
-   accounting of "cheaper" has to say so.
+1. **Final scores are a tie.** On kc1 all four land within 0.0044 ROC-AUC of each
+   other on the test split; on electricity, within 0.0012. That is the premise
+   holding — given enough budget every strategy converges. The interesting axis
+   is not *how good*, it is *how fast*.
+2. **On kc1, Claude reached the baseline in 5.3 attempts against random's 12.0,
+   and was the only advisor to get there on all three seeds.** Optuna has a
+   similar average (6.0) but missed entirely on one seed. That reliability gap
+   is the result.
+3. **On electricity, nothing worked.** Claude reached the baseline on one seed
+   out of three. We report it because the honest version of this project is
+   "the effect shows up on one dataset and not the other," not a cherry-picked
+   win. The two datasets differ in **tuning headroom** — 0.0222 on kc1 against
+   0.0104 on electricity — so the screening measurement predicted this in
+   advance, which is the strongest thing we can say for the method.
+4. **Trials saved are not seconds saved.** Claude took 74s on kc1 against TPE's
+   39s, and 301s against 160s on electricity, almost all of it API latency.
+   Any claim that an LLM advisor is "cheaper" has to say which resource.
+5. **Three seeds is not proof.** The per-seed costs are scattered (random: 3 to
+   21), the samples overlap, and n=3 cannot carry a significance claim. This is
+   a suggestive result at the scale a semester allows, and we say so rather than
+   dressing it up.
 
-**Champion model** — best single run (`gemini`, seed 472):
-`learning_rate=0.014, max_iter=590, max_leaf_nodes=10, min_samples_leaf=52, l2_regularization=0.85`
+> **The `gemini` arm is missing from these tables on purpose.** Its free-tier
+> quota was exhausted when these runs were made, so every Gemini trial would
+> have been a labelled random draw. An earlier run that *did* include it is kept
+> in [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md) with the contamination written
+> up, because catching it is part of the story.
+
+**Champion model** — highest validation ROC-AUC across all 12 clean studies
+(`random`, seed 472). The best single configuration came from the baseline arm,
+which is consistent with point 1: the advisors get to a good configuration
+sooner, not to a better one.
+
+`learning_rate=0.0122, max_iter=600, max_leaf_nodes=56, min_samples_leaf=57, l2_regularization=0.00011`
 
 | Metric | Validation | Test |
 | :--- | ---: | ---: |
-| ROC-AUC | 0.8596 | 0.7732 |
-| Accuracy | 0.8744 | 0.8602 |
-| F1-Score | 0.4421 | 0.3516 |
-| Log loss | 0.3042 | 0.3793 |
+| ROC-AUC | 0.8645 | 0.7687 |
+| Accuracy | 0.8744 | 0.8578 |
+| F1-Score | 0.4421 | 0.3750 |
+| Log loss | 0.2972 | 0.3845 |
 
 The low F1 is the class imbalance, not a broken model: 15.5% of rows are
 defective, so the positive class is hard to catch and accuracy alone would be
 misleading. That is why ROC-AUC is the objective.
 
-**Why this dataset.** Ten candidates were screened for *tuning headroom* — how
+**Why this dataset.** Fourteen candidates were screened for *tuning headroom* — how
 much tuning improves on the library defaults — before any of this was run.
 Adult, the original pick, scored 0.0029; `credit-g` was negative. `kc1` had the
 most room at 0.0222. The screening table is in
 [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md).
 
 The primary claim is **not** "the LLM gets a better final score". It is **attempts
-to reach a given score**, and on that measure the LLM advisor wins on
-reliability rather than on raw speed.
+to reach a given score** — and on that measure the LLM advisor's edge is
+reliability (3/3 seeds on kc1) rather than raw speed, it does not reproduce on a
+low-headroom dataset, and three seeds cannot make it significant.
 
 ## 🧪 Testing
 

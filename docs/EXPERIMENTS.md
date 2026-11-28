@@ -119,7 +119,12 @@ of AUC. That is the room a good advisor has to work in, and it is the number
 worth quoting -- not the headroom, which only measures the best of twenty
 blind draws.
 
-## Headline result (2026-11-28)
+## Headline result (2026-11-28) — SUPERSEDED
+
+> **Do not cite the numbers in this section.** The Gemini arm here was partly
+> random search caused by a quota outage; see "The electricity run is
+> contaminated" below, and the clean re-run at the end of this file. The section
+> is kept because how the contamination was found is part of the record.
 
 `kc1`, `hist_gradient_boosting`, 25 trials per strategy, seeds 472 / 1 / 2.
 Command: `DATASET=kc1 TRIALS=25 scripts/run_experiments.sh`.
@@ -263,3 +268,98 @@ asterisk or be re-run.
    key. If it is exhausted on the day, the Gemini strategy will fall back to
    random in front of the room - correctly labelled, but not the demo anyone
    wants.
+
+---
+
+## Clean re-run on Claude (2026-11-28, evening)
+
+All three actions from the previous section are done. An Anthropic key removed
+the daily-allowance problem that caused the contamination, `call_with_backoff`
+in `search/base.py` retries a 429 up to four times with exponential backoff
+before it is allowed to become a fallback, and `HYPERPILOT_LLM_PROVIDER` now
+defaults to `claude`.
+
+**Both experiments were re-run from scratch**: `random,optuna,claude,hybrid`,
+25 trials, seeds 472 / 1 / 2, on kc1 and electricity.
+
+### Contamination check first
+
+This is the number that decides whether anything below is worth reading.
+
+| Dataset | Arm | api_calls | api_retries | api_failures | **fallback_random** |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| kc1 | `claude` (×3 seeds) | 7 | 0 | 0 | **0** |
+| kc1 | `hybrid` (×3 seeds) | 2 | 0 | 0 | **0** |
+| electricity | `claude` (×3 seeds) | 7 | 0 | 0 | **0** |
+| electricity | `hybrid` (×3 seeds) | 2 | 0 | 0 | **0** |
+
+Twelve LLM studies, zero fallbacks, zero failures, zero retries needed. These
+runs are clean and supersede everything above.
+
+The `gemini` arm is **absent**, not clean: its free-tier quota was still
+exhausted at 429 when these ran. It is left out rather than included as a column
+of disguised random search.
+
+### kc1 — the headline
+
+| Strategy | Test ROC-AUC | Attempts to baseline | Per-seed (472, 1, 2) | Reached | Mean secs |
+| :--- | ---: | ---: | :--- | :---: | ---: |
+| `random` | 0.7973 | 12.0 | 21, 12, 3 | 3/3 | 64 |
+| `optuna` | 0.8016 | 6.0 | 2, —, 10 | 2/3 | 39 |
+| `claude` | 0.8017 | **5.3** | 3, 3, 10 | **3/3** | 74 |
+| `hybrid` | 0.7994 | 5.5 | 3, 8, — | 2/3 | 62 |
+
+`—` means the arm never matched random's best inside the 25-trial budget.
+Averages are over the seeds that got there, which flatters any arm with a `—`:
+Optuna's 6.0 is the mean of its two successes, not of three runs.
+
+### electricity — a null result
+
+| Strategy | Test ROC-AUC | Attempts to baseline | Per-seed (472, 1, 2) | Reached | Mean secs |
+| :--- | ---: | ---: | :--- | :---: | ---: |
+| `random` | 0.9532 | 13.0 | 4, 22, 13 | **3/3** | 168 |
+| `optuna` | 0.9543 | 15.0 | 20, —, 10 | 2/3 | 160 |
+| `claude` | 0.9544 | 2.0 | —, —, 2 | 1/3 | 301 |
+| `hybrid` | 0.9540 | 11.0 | —, 20, 2 | 2/3 | 246 |
+
+Claude reached the baseline on one seed out of three. When it got there it got
+there in two trials, but one success in three is not a result, and the arm that
+reached the baseline every time was **random search**.
+
+### Reading both tables honestly
+
+1. **Final scores are a tie, as predicted.** kc1 spans 0.0044 ROC-AUC across
+   four strategies; electricity spans 0.0012. Every strategy converges given
+   budget. The whole experiment rests on the *trials-to-baseline* axis, which is
+   why the project was set up to measure it.
+
+2. **The kc1 effect is reliability, not speed.** Claude's 5.3 against random's
+   12.0 is the headline number, but Optuna's 6.0 is statistically
+   indistinguishable from it. The separation is that Claude reached the baseline
+   on 3 seeds of 3 and Optuna on 2 of 3. Phrased as "the LLM is 2x faster" this
+   result is oversold; phrased as "the LLM was the only advisor that always got
+   there" it is what the data shows.
+
+3. **The effect does not transfer to electricity.** The two datasets differ in
+   measured tuning headroom — 0.0222 against 0.0104 — and the arm ordering
+   collapses on the lower one. **The headroom screening predicted this before
+   either experiment was run.** That is the most defensible claim here: not
+   "LLMs tune better", but "whether any search strategy can be distinguished on
+   a dataset is predictable in advance, and cheaply."
+
+4. **Trials saved are not seconds saved.** Claude cost 74s against TPE's 39s on
+   kc1, and 301s against 160s on electricity, nearly all API latency. An LLM
+   advisor is only "cheaper" where a trial is expensive relative to a round
+   trip — tuning a large model, not a 2,000-row boosting fit.
+
+5. **n = 3.** The per-seed costs scatter badly (random: 3 to 21 on kc1). Three
+   seeds cannot support a significance claim and none is made. This is a
+   suggestive result at the scale a one-semester project allows.
+
+### What would strengthen it
+
+More seeds (10+) would turn the kc1 reliability observation into something
+testable. A second model family would show the result is not specific to
+gradient boosting. A dataset where one trial takes minutes rather than seconds
+would test claim 4 where it actually matters. None of these fit in the time
+remaining, and listing them is more useful than pretending they were done.
