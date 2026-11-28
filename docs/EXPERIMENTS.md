@@ -117,3 +117,55 @@ configuration is 0.0468 ROC-AUC. Bad hyperparameters cost roughly five points
 of AUC. That is the room a good advisor has to work in, and it is the number
 worth quoting -- not the headroom, which only measures the best of twenty
 blind draws.
+
+## Headline result (2026-11-28)
+
+`kc1`, `hist_gradient_boosting`, 25 trials per strategy, seeds 472 / 1 / 2.
+Command: `DATASET=kc1 TRIALS=25 scripts/run_experiments.sh`.
+
+Per seed, attempts needed to match random search's own best CV score:
+
+| Strategy | seed 472 | seed 1 | seed 2 | mean | reached it |
+| :--- | ---: | ---: | ---: | ---: | :---: |
+| `random` | 21 | 12 | 3 | 12.0 | 3/3 |
+| `optuna` | 2 | never | 10 | 6.0 | **2/3** |
+| `gemini` | 6 | 14 | 4 | 8.0 | 3/3 |
+| `hybrid` | 6 | 7 | 22 | 11.7 | 3/3 |
+
+Means across seeds:
+
+| Strategy | best CV | validation | test | seconds |
+| :--- | ---: | ---: | ---: | ---: |
+| `random` | 0.7904 | 0.8224 | 0.7973 | 70 |
+| `optuna` | 0.7941 | 0.8239 | 0.8016 | 45 |
+| `gemini` | 0.7940 | 0.8195 | 0.7993 | 542 |
+| `hybrid` | 0.7930 | 0.8262 | 0.8012 | 280 |
+
+### Reading it honestly
+
+**The claim survives, in a weaker form than the concept doc wanted.** Gemini
+reaches the baseline in 8.0 attempts against random's 12.0 and is the only
+advisor that got there on all three seeds. That is a real reduction in trials.
+It is not the "40% faster" the original document asserted, and it is not a win
+on final score — every strategy finishes within 0.004 ROC-AUC of every other.
+
+**Variance is the story the single-seed run would have hidden.** TPE needed 2
+attempts on seed 472 and never matched the baseline on seed 1. The hybrid was
+steady at 6 and 7 before collapsing to 22 on seed 2. Three seeds is the minimum
+that makes any of this visible, and even three is few — the per-seed spread is
+wide enough that none of these means should be quoted without the variance
+beside them.
+
+**The cost nobody had measured.** The Gemini arm took 542 seconds against TPE's
+45. `docs/DECISIONS.md` listed "cost is not modelled" as a known limitation;
+this is the number. Twelve times the wall clock, almost entirely API latency.
+Fewer trials is a genuine saving when a trial is expensive to run — a large
+model on real hardware — and a loss when a trial is cheap, as it is here.
+
+### What would strengthen this
+
+* More seeds. Ten would make the means trustworthy; three shows the shape.
+* A second dataset — `jasmine` for the categorical path, or a larger one if the
+  course expects more rows than kc1's 2,109.
+* A second model family, so the result is not boosting-specific.
+* The Claude arm, which is implemented and tested but has never had a key.

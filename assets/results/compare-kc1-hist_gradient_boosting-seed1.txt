@@ -1,0 +1,8 @@
+
+strategy     best cv       val      test  to-baseline    secs
+random        0.7843    0.8191    0.7995           12    79.9
+optuna        0.7839    0.8166    0.8056            -    45.0
+gemini        0.7855    0.8170    0.7993           14   320.6
+hybrid        0.7849    0.8233    0.8110            7   600.2
+
+'to-baseline' = trials needed to match random search's best cv score (0.7842660433126394)

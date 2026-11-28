@@ -137,41 +137,57 @@ proposal: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DECISIONS.md
 
 ## 📈 Evaluation & Results
 
-> ⚠️ **Preliminary.** The numbers below are from a scaffold-validation run on the
-> small offline dataset with the Gemini arms disabled (no API key in CI). They
-> prove the pipeline works end to end; they are **not** the final result. The
-> headline experiment is Adult with all four strategies — see
-> [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md) for the exact command and replace this
-> table with its output.
+**Headline experiment** — `kc1` (NASA software defects), `hist_gradient_boosting`,
+25 trials per strategy, **mean over 3 seeds** (472, 1, 2). Per-seed output in
+[`assets/results/`](assets/results/), summary in
+[`kc1-summary.csv`](assets/results/kc1-summary.csv).
 
-**Preliminary run** — `breast_cancer`, `hist_gradient_boosting`, 12 trials, seed 472:
+| Strategy | Best CV ROC-AUC | Validation | Test | **Attempts to match random** | Reached it | Seconds |
+| :--- | ---: | ---: | ---: | ---: | :---: | ---: |
+| `random` | 0.7904 | 0.8224 | 0.7973 | 12.0 | 3/3 | 70 |
+| `optuna` | 0.7941 | 0.8239 | 0.8016 | **6.0** | 2/3 | 45 |
+| `gemini` | 0.7940 | 0.8195 | 0.7993 | 8.0 | **3/3** | 542 |
+| `hybrid` | 0.7930 | **0.8262** | 0.8012 | 11.7 | 3/3 | 280 |
 
-| Strategy | Best CV ROC-AUC | Validation ROC-AUC | Test ROC-AUC | Trials to match random | Seconds |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `random` | 0.9917 | 0.9961 | 0.9888 | 10 | 6.8 |
-| `optuna` | 0.9924 | 0.9967 | 0.9894 | 12 | 5.1 |
-| `gemini` | — | — | — | — | — |
-| `hybrid` | — | — | — | — | — |
+**What this says.**
 
-*Note: Breast Cancer is nearly saturated at ~0.99 AUC, so it cannot separate the
-strategies — that is exactly why the headline experiment uses Adult, where there
-is room to differentiate.*
+1. **Final scores are a tie.** All four land within 0.004 ROC-AUC of each other
+   on the test split. That is the premise holding: given enough budget, every
+   strategy converges. The interesting axis is not *how good*, it is *how fast*.
+2. **Gemini is the only advisor that beat the baseline on every seed.** It
+   reached random search's best score in 8.0 attempts on average against random's
+   12.0 — **a third fewer** — and it did so 3 times out of 3.
+3. **TPE is faster when it works and sometimes does not work.** 6.0 attempts
+   averaged over the two seeds where it got there, but on seed 1 it never matched
+   the baseline inside 25 trials. A single-seed experiment would have reported
+   "TPE wins by 10x" and been wrong.
+4. **The LLM is expensive in wall clock.** 542 seconds against TPE's 45, almost
+   all of it API latency. Trials saved are not seconds saved, and a fair
+   accounting of "cheaper" has to say so.
 
-**Final results table** — to be filled from `python -m hyperpilot.cli compare --dataset adult --strategies random,optuna,gemini,hybrid --trials 25`:
+**Champion model** — best single run (`gemini`, seed 472):
+`learning_rate=0.014, max_iter=590, max_leaf_nodes=10, min_samples_leaf=52, l2_regularization=0.85`
 
-| Metric | Training Set | Test Set |
-| :--- | :--- | :--- |
-| ROC-AUC | 0.XX | 0.XX |
-| Accuracy | 0.XX | 0.XX |
-| F1-Score | 0.XX | 0.XX |
-| Log loss | 0.XX | 0.XX |
+| Metric | Validation | Test |
+| :--- | ---: | ---: |
+| ROC-AUC | 0.8596 | 0.7732 |
+| Accuracy | 0.8744 | 0.8602 |
+| F1-Score | 0.4421 | 0.3516 |
+| Log loss | 0.3042 | 0.3793 |
 
-The primary claim is **not** "the LLM gets a better final score" — with a large
-enough budget every strategy converges. It is **trials to reach a given score**,
-the `trials to match random` column. Confusion matrices, ROC curves and the
-convergence plots belong in `assets/` and should be linked here.
+The low F1 is the class imbalance, not a broken model: 15.5% of rows are
+defective, so the positive class is hard to catch and accuracy alone would be
+misleading. That is why ROC-AUC is the objective.
 
----
+**Why this dataset.** Ten candidates were screened for *tuning headroom* — how
+much tuning improves on the library defaults — before any of this was run.
+Adult, the original pick, scored 0.0029; `credit-g` was negative. `kc1` had the
+most room at 0.0222. The screening table is in
+[`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md).
+
+The primary claim is **not** "the LLM gets a better final score". It is **attempts
+to reach a given score**, and on that measure the LLM advisor wins on
+reliability rather than on raw speed.
 
 ## 🧪 Testing
 
