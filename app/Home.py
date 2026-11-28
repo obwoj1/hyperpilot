@@ -1,17 +1,23 @@
 """HyperPilot - home page and single-study runner.
 
-streamlit run app/Home.py
+    streamlit run app/Home.py
+
+This page is written for someone who has never seen the project. The plain
+language is deliberate and so is what is *missing*: search-space JSON, fold
+counts and advisor telemetry are real, but they are not what the page is for.
+They live under "Under the hood", one click away, for the questions that
+actually get asked.
 """
 
 from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
+from _theme import eyebrow
 
 from _shared import convergence_chart, page_setup, sidebar_status, trial_scatter, trials_table
 
-from hyperpilot import __version__
-from hyperpilot.data import dataset_choices
+from hyperpilot.data import DATASETS, dataset_choices
 from hyperpilot.models import PRIMARY_METRIC
 from hyperpilot.optimize import run_study
 from hyperpilot.registry import Registry
@@ -21,75 +27,91 @@ from hyperpilot.spaces import MODEL_NAMES, describe_space, get_space
 page_setup("Run a study")
 store = sidebar_status()
 
+#: Plain-English names. The keys are the real strategy ids; only the wording
+#: changes, so nothing about the measurement depends on this mapping.
+FRIENDLY = {
+    "random": ("Random guessing", "Tries settings at random. The baseline everything is measured against."),
+    "optuna": ("Statistical search", "Learns from each result and narrows in. The serious classical method."),
+    "gemini": ("AI advisor - Gemini", "Google's model proposes the settings to try next."),
+    "claude": ("AI advisor - Claude", "Anthropic's model proposes the settings to try next."),
+    "hybrid": ("AI, then statistics", "The AI picks the opening moves, then the statistical search takes over."),
+}
+
 st.title("HyperPilot")
-st.caption(
-    f"LLM-guided hyperparameter optimization with a gated deployment step · v{__version__} · "
-    f"objective: {PRIMARY_METRIC}"
+st.markdown(
+    '<p class="hp-lede">Every machine-learning model has settings you must choose before training it. '
+    "Choosing badly makes the model worse, and there is no formula for choosing well - so people try "
+    "combinations, and each try costs time and money. <b>HyperPilot asks an AI to choose, and measures "
+    "whether that reaches a good model in fewer tries.</b></p>",
+    unsafe_allow_html=True,
 )
 
-with st.expander("What this tool does", expanded=False):
-    st.markdown(
-        """
-**The problem.** Hyperparameter search is mostly budget spent on configurations a
-practitioner would have known not to try. Random search wastes the whole budget
-exploring; TPE needs a dozen observations before its surrogate is worth anything.
-
-**The idea.** A language model has read the documentation and the papers. Ask it
-to propose the *opening* configurations from the model family, the dataset shape
-and the results so far, then hand over to TPE once there is enough data to fit a
-surrogate on. That is the `hybrid` strategy.
-
-**The guardrails.** Every LLM proposal is clipped into the declared search space,
-de-duplicated against history, and labelled with where it came from. If the API
-key is missing or a call fails, the trial is a random draw labelled
-`gemini:fallback-random` -- the leaderboard never credits the model for a result
-it did not produce.
-
-**The deployment step.** A winning configuration is refitted and compared to the
-current champion on a held-out validation split. It only ships if it wins by the
-configured margin; the test split is read once, for reporting. Every promote,
-reject and rollback is written to the experiment store with a reason.
-        """
-    )
+st.write("")
 
 # -- controls --------------------------------------------------------------
 left, right = st.columns([2, 3], gap="large")
 
 with left:
-    st.subheader("Configure")
+    eyebrow("Step 1")
+    st.subheader("Set up a run")
+
     choices = dataset_choices()
     dataset = st.selectbox("Dataset", [c[0] for c in choices], format_func=lambda k: dict(choices)[k])
-    model = st.selectbox("Model family", MODEL_NAMES, index=MODEL_NAMES.index("hist_gradient_boosting"))
+
     strategy = st.radio(
-        "Search strategy",
+        "Who chooses the settings?",
         list(STRATEGY_LABELS),
         index=list(STRATEGY_LABELS).index("hybrid"),
-        format_func=lambda k: STRATEGY_LABELS[k],
+        format_func=lambda k: FRIENDLY.get(k, (STRATEGY_LABELS[k], ""))[0],
+        captions=[FRIENDLY.get(k, ("", ""))[1] for k in STRATEGY_LABELS],
     )
-    n_trials = st.slider("Trial budget", 4, 40, 12)
-    folds = st.slider("CV folds", 2, 5, 3)
-    tags = st.text_input("Tags (comma separated)", "")
-    notes = st.text_input("Notes", "")
-    run = st.button("Run study", type="primary", use_container_width=True)
+
+    n_trials = st.slider("How many attempts?", 4, 40, 12, help="Each attempt trains and scores one model.")
+
+    with st.expander("Advanced"):
+        model = st.selectbox("Model family", MODEL_NAMES, index=MODEL_NAMES.index("hist_gradient_boosting"))
+        folds = st.slider("Cross-validation folds", 2, 5, 3)
+        tags = st.text_input("Tags (comma separated)", "")
+        notes = st.text_input("Notes", "")
+
+    run = st.button("Run it", type="primary", use_container_width=True)
 
 with right:
-    st.subheader("Search space")
-    st.caption(f"`{model}` - the single definition shared by all four strategies.")
-    st.code(describe_space(get_space(model)), language="json")
+    spec = DATASETS[dataset]
+    eyebrow("The data")
+    st.subheader(spec["label"].split("(")[0].strip())
+    st.caption(spec["label"])
 
-    st.subheader("How a trial is scored")
     st.markdown(
+        f"""
+Every strategy gets **the same data, the same model and the same budget**.
+The only thing that changes is who picks the settings - which is what makes
+this a fair comparison.
+
+The score is **{PRIMARY_METRIC.upper().replace("_", "-")}**: 0.5 is a coin flip,
+1.0 is perfect. The data is split three ways so the published number is honest -
+one part to tune on, one to decide whether a model ships, and one that is
+looked at exactly once, at the end.
         """
+    )
+
+    with st.expander("Under the hood"):
+        st.caption(f"The settings `{model}` is allowed to use - one definition, shared by every strategy.")
+        st.code(describe_space(get_space(model)), language="json")
+        st.markdown(
+            """
 | Split | Read by | Decides |
 | :--- | :--- | :--- |
 | `train` | the search loop, stratified K-fold CV | which configuration wins the study |
 | `validation` | the registry's promotion gate | whether the winner replaces the champion |
 | `test` | reporting only, once | the number published in the README |
 
-Keeping the deployment gate off the test split is what makes the published
-score an honest estimate rather than a number the search already optimised for.
-        """
-    )
+Every AI proposal is clipped into the declared space, de-duplicated against
+history, and labelled with where it came from. If the API key is missing or a
+call fails the trial is a random draw, labelled as one, so the leaderboard
+never credits the model for a result it did not produce.
+            """
+        )
 
 # -- run -------------------------------------------------------------------
 if run:
@@ -101,11 +123,11 @@ if run:
         seen.append(record)
         done = len(seen)
         best = max((t["score"] for t in seen if t.get("score") is not None), default=None)
-        label = f"trial {done}/{n_trials}" + (f" · best {PRIMARY_METRIC} {best:.4f}" if best else "")
+        label = f"attempt {done} of {n_trials}" + (f" · best so far {best:.4f}" if best else "")
         progress_bar.progress(done / n_trials, text=label)
         live.dataframe(trials_table(seen[::-1]).head(8), use_container_width=True, hide_index=True)
 
-    with st.spinner("Running trials..."):
+    with st.spinner("Training models..."):
         result = run_study(
             dataset=dataset,
             model=model,
@@ -125,7 +147,9 @@ result = st.session_state.get("last_result")
 
 if result is not None:
     st.divider()
-    st.subheader(f"Study `{result.study_id}`")
+    eyebrow("Result")
+    friendly_name = FRIENDLY.get(result.strategy, (result.strategy, ""))[0]
+    st.subheader(f"{friendly_name} on {result.dataset}")
 
     if result.advisor_note:
         if "falling back" in result.advisor_note or "failing" in result.advisor_note:
@@ -134,48 +158,38 @@ if result is not None:
             st.info(result.advisor_note)
 
     if result.best_trial is None:
-        st.error("No trial completed successfully. Check the trial table for errors.")
+        st.error("No attempt finished successfully. Open the table below to see what went wrong.")
     else:
         cols = st.columns(4)
-        cols[0].metric(f"best CV {PRIMARY_METRIC}", f"{result.best_score:.4f}")
-        cols[1].metric(f"validation {PRIMARY_METRIC}", f"{result.val_metrics[PRIMARY_METRIC]:.4f}")
-        cols[2].metric(f"test {PRIMARY_METRIC}", f"{result.test_metrics[PRIMARY_METRIC]:.4f}")
-        cols[3].metric("wall clock", f"{result.duration_s:.1f}s")
+        cols[0].metric("Best score found", f"{result.best_score:.4f}")
+        cols[1].metric("Checked against held-out data", f"{result.val_metrics[PRIMARY_METRIC]:.4f}")
+        cols[2].metric("Final honest score", f"{result.test_metrics[PRIMARY_METRIC]:.4f}")
+        cols[3].metric("Time taken", f"{result.duration_s:.1f}s")
 
-        st.plotly_chart(
-            convergence_chart({result.strategy: result.score_curve()}),
-            use_container_width=True,
-        )
-        st.plotly_chart(
-            trial_scatter(pd.DataFrame(result.trials)),
-            use_container_width=True,
-        )
+        st.plotly_chart(convergence_chart({result.strategy: result.score_curve()}), use_container_width=True)
 
-        table = trials_table(result.trials)
-        st.markdown("**Every trial** (the table view behind both charts)")
-        st.dataframe(table, use_container_width=True, hide_index=True)
-        st.download_button(
-            "Download trials as CSV",
-            table.to_csv(index=False).encode(),
-            file_name=f"{result.study_id}-trials.csv",
-            mime="text/csv",
-        )
-
-        with st.expander("Winning configuration"):
+        with st.expander("Every attempt, and the winning settings"):
+            st.plotly_chart(trial_scatter(pd.DataFrame(result.trials)), use_container_width=True)
+            table = trials_table(result.trials)
+            st.dataframe(table, use_container_width=True, hide_index=True)
+            st.download_button(
+                "Download as CSV",
+                table.to_csv(index=False).encode(),
+                file_name=f"{result.study_id}-trials.csv",
+                mime="text/csv",
+            )
             st.json(result.best_params)
-            st.json(result.test_metrics)
-        if result.advisor_stats:
-            with st.expander("Advisor telemetry"):
+            if result.advisor_stats:
                 st.json(result.advisor_stats)
 
-        st.markdown("**Deploy**")
+        st.markdown("#### Ship it?")
         st.caption(
-            "Submitting refits the winner on the training split and compares it to the current "
-            "champion on validation. It only ships if it clears the margin."
+            "The winner is retrained and compared to the current best model on data neither has seen. "
+            "It only replaces the champion if it genuinely wins."
         )
         dcol1, dcol2 = st.columns([1, 3])
-        force = dcol2.checkbox("Force promotion (bypass the gate)", value=False)
-        if dcol1.button("Submit to registry"):
+        force = dcol2.checkbox("Force it through anyway", value=False)
+        if dcol1.button("Submit"):
             decision = Registry().submit(
                 dataset=result.dataset,
                 model=result.model,
@@ -186,4 +200,4 @@ if result is not None:
             )
             (st.success if decision.promoted else st.warning)(f"**{decision.action}** - {decision.reason}")
 else:
-    st.info("Configure a study on the left and press **Run study**.")
+    st.info("Pick a dataset and a strategy on the left, then press **Run it**.")
