@@ -1,0 +1,5 @@
+dataset,rows,features,categorical,pos_rate,default,best,worst,headroom,spread,secs
+electricity,8000,8,1,0.424,0.9291,0.9395,0.9113,0.0104,0.0282,184.1
+christine,5418,1636,37,0.5,0.8089,0.814,0.7989,0.0051,0.015,926.8
+MiniBooNE,8000,50,0,0.281,0.978,0.9806,0.9696,0.0026,0.011,211.8
+APSFailure,8000,170,0,0.982,0.9842,0.9828,0.7915,-0.0014,0.1912,89.7

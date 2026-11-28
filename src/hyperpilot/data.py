@@ -34,6 +34,12 @@ DATASETS: dict[str, dict] = {
         "openml_id": 1590,
         "positive_class": ">50K",
     },
+    "electricity": {
+        "label": "Electricity market (OpenML 151, 45k rows)",
+        "offline": False,
+        "openml_id": 151,
+        "positive_class": "UP",
+    },
     "kc1": {
         "label": "KC1 software defects (OpenML 1067, 2.1k rows)",
         "offline": False,

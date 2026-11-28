@@ -169,3 +169,34 @@ model on real hardware — and a loss when a trial is cheap, as it is here.
   course expects more rows than kc1's 2,109.
 * A second model family, so the result is not boosting-specific.
 * The Claude arm, which is implemented and tested but has never had a key.
+
+## Screening larger datasets (2026-11-28)
+
+kc1 is 2,109 rows, which is small enough to invite the question. Four larger
+candidates were screened the same way, `hist_gradient_boosting`, 20 random
+trials, subsampled to 8,000 rows for the screen.
+
+| dataset | full rows | features | default | best of 20 | **headroom** | spread | secs |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| electricity | 45,312 | 8 | 0.9291 | 0.9395 | **0.0104** | 0.0282 | 184 |
+| christine | 5,418 | 1,636 | 0.8089 | 0.8140 | 0.0051 | 0.0150 | 927 |
+| MiniBooNE | 130,064 | 50 | 0.9780 | 0.9806 | 0.0026 | 0.0110 | 212 |
+| APSFailure | 76,000 | 170 | 0.9842 | 0.9828 | -0.0014 | 0.1912 | 90 |
+
+**`electricity` is the second dataset.** 45,312 rows against kc1's 2,109, and
+0.0104 of headroom - half of kc1's, but comfortably enough to separate the
+strategies. Australian electricity market data; the target is whether the price
+moved up or down.
+
+The other three repeat the pattern from the first screen: large, well-known
+datasets where the library defaults are already close to optimal.
+`APSFailure` is the clearest case - its headroom is negative, so the best of
+twenty tuned configurations scored below the untuned default, while its spread
+of 0.1912 is the widest of any dataset screened. Tuning on it is almost all
+downside: enormous room to make the model worse and none to make it better.
+`christine` is interesting for a different reason - 1,636 features and 927
+seconds for twenty trials, five times the cost of any other candidate for a
+third of kc1's headroom.
+
+The full comparison is being run on `electricity` with the same protocol as
+kc1: four strategies, 25 trials, three seeds.
