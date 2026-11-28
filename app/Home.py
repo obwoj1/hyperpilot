@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
-from _theme import eyebrow, hero, section, stats
+from _theme import eyebrow, hero, section, split_bar, stats, steps
 
 from _shared import convergence_chart, page_setup, sidebar_status, trial_scatter, trials_table
 
@@ -59,10 +59,12 @@ left, right = st.columns([2, 3], gap="large")
 
 with left:
     section("01", "Set up a run")
+    with st.container(border=True):
+        choices = dataset_choices()
+        dataset = st.selectbox("Dataset", [c[0] for c in choices], format_func=lambda k: dict(choices)[k])
+        n_trials = st.slider("How many attempts?", 4, 40, 12, help="Each attempt trains and scores one model.")
 
-    choices = dataset_choices()
-    dataset = st.selectbox("Dataset", [c[0] for c in choices], format_func=lambda k: dict(choices)[k])
-
+    st.write("")
     strategy = st.radio(
         "Who chooses the settings?",
         list(STRATEGY_LABELS),
@@ -70,8 +72,6 @@ with left:
         format_func=lambda k: FRIENDLY.get(k, (STRATEGY_LABELS[k], ""))[0],
         captions=[FRIENDLY.get(k, ("", ""))[1] for k in STRATEGY_LABELS],
     )
-
-    n_trials = st.slider("How many attempts?", 4, 40, 12, help="Each attempt trains and scores one model.")
 
     with st.expander("Advanced"):
         model = st.selectbox("Model family", MODEL_NAMES, index=MODEL_NAMES.index("hist_gradient_boosting"))
@@ -83,21 +83,21 @@ with left:
 
 with right:
     spec = DATASETS[dataset]
-    section("02", spec["label"].split("(")[0].strip())
-    st.caption(spec["label"])
+    section("02", "What happens when you press it")
 
-    st.markdown(
-        f"""
-Every strategy gets **the same data, the same model and the same budget**.
-The only thing that changes is who picks the settings - which is what makes
-this a fair comparison.
-
-The score is **{PRIMARY_METRIC.upper().replace("_", "-")}**: 0.5 is a coin flip,
-1.0 is perfect. The data is split three ways so the published number is honest -
-one part to tune on, one to decide whether a model ships, and one that is
-looked at exactly once, at the end.
-        """
+    steps(
+        [
+            f"<b>{n_trials} attempts.</b> Each one trains a model on "
+            f"<b>{spec['label'].split('(')[0].strip()}</b> with a different set of settings.",
+            "<b>Every attempt is scored the same way</b> - cross-validated "
+            f"{PRIMARY_METRIC.upper().replace('_', '-')}, where 0.5 is a coin flip and 1.0 is perfect.",
+            "<b>The best is checked against data it has never seen</b>, and only replaces the "
+            "current champion if it genuinely wins.",
+        ]
     )
+
+    st.markdown("###### How the data is divided")
+    split_bar()
 
     with st.expander("Under the hood"):
         st.caption(f"The settings `{model}` is allowed to use - one definition, shared by every strategy.")

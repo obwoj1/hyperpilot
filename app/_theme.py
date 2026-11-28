@@ -38,6 +38,9 @@ _RULES = """
   --hp-card: #ffffff;
   --hp-surface: #f8fafc;
   --hp-radius: 10px;
+  /* modular type scale: 12 14 16 18 24 32 */
+  --hp-t-xs: .75rem; --hp-t-sm: .875rem; --hp-t-md: 1rem;
+  --hp-t-lg: 1.125rem; --hp-t-xl: 1.5rem; --hp-t-2xl: 2rem;
   --hp-ease: cubic-bezier(.2,.7,.3,1);
 }
 
@@ -57,10 +60,14 @@ span[data-testid*="Icon"], [class*="material-symbols"] {
 }
 
 /* ---- type scale ---- */
-h1, h2, h3 { color: var(--hp-ink); letter-spacing: -0.015em; font-weight: 600; }
-h1 { font-size: 2.1rem; line-height: 1.15; }
-h2 { font-size: 1.35rem; margin-top: 2rem; }
-h3 { font-size: 1.05rem; }
+h1, h2, h3, h4 {
+  color: var(--hp-ink); letter-spacing: -0.015em; font-weight: 600;
+  text-wrap: balance; max-inline-size: 34ch;
+}
+h1 { font-size: var(--hp-t-2xl); line-height: 1.15; }
+h2 { font-size: var(--hp-t-xl); margin-top: 2rem; }
+h3 { font-size: var(--hp-t-lg); }
+h4 { font-size: var(--hp-t-md); }
 p, li, .stMarkdown { color: var(--hp-body); line-height: 1.62; }
 
 /* ---- page frame ---- */
@@ -225,8 +232,9 @@ hr { border-color: var(--hp-border); }
   margin-bottom: 30px;
 }
 .hp-hero h1 {
-  font-size: clamp(2.1rem, 4.2vw, 3.1rem); line-height: 1.05;
+  font-size: clamp(2rem, 4.2vw, 3rem); line-height: 1.05;
   margin: .35rem 0 .7rem; letter-spacing: -0.03em;
+  max-inline-size: 20ch; text-wrap: balance;
 }
 .hp-hero h1 em { font-style: normal; color: var(--hp-primary); }
 .hp-hero p { font-size: 1.06rem; max-width: 60ch; margin: 0; }
@@ -286,6 +294,56 @@ hr { border-color: var(--hp-border); }
 .hp-card:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(15,23,42,.07); }
 .hp-card h4 { margin: 0 0 6px; font-size: .98rem; color: var(--hp-ink); }
 .hp-card p { margin: 0; font-size: .9rem; color: var(--hp-body); }
+
+/* ================= split bar ================= */
+.hp-split { margin: 6px 0 20px; }
+.hp-split .bar {
+  display: flex; height: 34px; border-radius: 9px; overflow: hidden;
+  border: 1px solid var(--hp-border);
+}
+.hp-split .seg {
+  display: flex; align-items: center; justify-content: center;
+  font-size: .76rem; font-weight: 600; letter-spacing: .03em; color: #fff;
+  transition: flex .3s var(--hp-ease), filter .18s var(--hp-ease);
+}
+.hp-split .seg:hover { filter: brightness(1.08); }
+.hp-split .seg.train { background: var(--hp-primary); flex: 60; }
+.hp-split .seg.val { background: #5b82d8; flex: 20; }
+.hp-split .seg.test { background: var(--hp-accent); flex: 20; }
+.hp-split .legend {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px;
+  font-size: .8rem; color: var(--hp-body);
+}
+.hp-split .legend b { color: var(--hp-ink); display: block; font-size: .82rem; }
+
+/* ================= numbered steps ================= */
+.hp-steps { display: grid; gap: 10px; margin: 4px 0 18px; }
+.hp-step {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 12px 14px; border: 1px solid var(--hp-border); border-radius: 11px; background: var(--hp-card);
+  transition: border-color .18s var(--hp-ease), transform .18s var(--hp-ease);
+}
+.hp-step:hover { border-color: var(--hp-primary); transform: translateX(3px); }
+.hp-step .i {
+  flex: 0 0 24px; height: 24px; border-radius: 50%;
+  background: var(--hp-primary-soft); color: var(--hp-primary);
+  font-family: 'Fira Code', monospace; font-size: .75rem; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+}
+.hp-step .t { font-size: .9rem; color: var(--hp-body); line-height: 1.5; }
+.hp-step .t b { color: var(--hp-ink); }
+
+/* ================= bordered containers as panels ================= */
+[data-testid="stVerticalBlockBorderWrapper"] {
+  border-radius: 14px !important; border-color: var(--hp-border) !important;
+  background: var(--hp-card);
+}
+[data-testid="stVerticalBlockBorderWrapper"] > div { padding: 2px; }
+
+/* form labels: visible, consistent, never placeholder-only */
+[data-testid="stWidgetLabel"] p {
+  font-size: var(--hp-t-sm) !important; font-weight: 600 !important; color: var(--hp-ink) !important;
+}
 
 /* ---- respect the OS setting ---- */
 @media (prefers-reduced-motion: reduce) {
@@ -348,3 +406,30 @@ def verdict(headline: str, detail: str, *, flat: bool = False) -> None:
 def card(title: str, body: str) -> None:
     """A bordered explanation card."""
     st.markdown(f'<div class="hp-card"><h4>{title}</h4><p>{body}</p></div>', unsafe_allow_html=True)
+
+
+def split_bar() -> None:
+    """The three-way split, drawn to scale. This is the honesty argument."""
+    st.markdown(
+        '<div class="hp-split">'
+        '<div class="bar">'
+        '<div class="seg train">TRAIN 60%</div>'
+        '<div class="seg val">VALIDATION 20%</div>'
+        '<div class="seg test">TEST 20%</div>'
+        "</div>"
+        '<div class="legend">'
+        "<div><b>Tune on this</b>Every attempt is scored here.</div>"
+        "<div><b>Decide here</b>Does the winner actually ship?</div>"
+        "<div><b>Report this</b>Looked at once, at the very end.</div>"
+        "</div></div>",
+        unsafe_allow_html=True,
+    )
+
+
+def steps(items: list[str]) -> None:
+    """A short numbered list of what is about to happen."""
+    body = "".join(
+        f'<div class="hp-step"><div class="i">{i + 1}</div><div class="t">{text}</div></div>'
+        for i, text in enumerate(items)
+    )
+    st.markdown(f'<div class="hp-steps">{body}</div>', unsafe_allow_html=True)
