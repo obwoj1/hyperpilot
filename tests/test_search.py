@@ -7,6 +7,7 @@ import json
 import pytest
 
 from hyperpilot.search import STRATEGIES, build_advisor
+from hyperpilot.search.base import call_with_backoff, is_retryable
 from hyperpilot.search.claude_advisor import ClaudeAdvisor
 from hyperpilot.search.gemini import GeminiAdvisor, _extract_json
 from hyperpilot.search.prompts import build_prompt
@@ -203,3 +204,74 @@ def test_hybrid_switches_phase_at_the_warm_start_boundary():
         advisor.observe({"trial_number": i, "params": suggestion.params, "score": 0.7, "advisor_meta": suggestion.meta})
     assert advisor.phase == "optuna-tpe"
     assert advisor.suggest().source == "hybrid:optuna"
+
+
+# -- rate limits are worth waiting out, not giving up on -------------------
+def test_backoff_retries_a_rate_limit_then_succeeds():
+    calls = {"n": 0}
+    slept: list[float] = []
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
+        return "ok"
+
+    out = call_with_backoff(flaky, attempts=4, base_delay=0.01, sleep=slept.append)
+    assert out == "ok"
+    assert calls["n"] == 3
+    assert len(slept) == 2 and slept[1] > slept[0]  # exponential
+
+
+def test_backoff_does_not_retry_a_bad_request():
+    calls = {"n": 0}
+
+    def broken():
+        calls["n"] += 1
+        raise ValueError("400 invalid argument")
+
+    with pytest.raises(ValueError):
+        call_with_backoff(broken, attempts=4, base_delay=0.01, sleep=lambda _: None)
+    assert calls["n"] == 1, "a bad request will not fix itself; retrying it wastes the budget"
+
+
+def test_backoff_gives_up_and_reraises_so_the_caller_can_fall_back():
+    def always_limited():
+        raise RuntimeError("429 rate limit")
+
+    with pytest.raises(RuntimeError):
+        call_with_backoff(always_limited, attempts=2, base_delay=0.01, sleep=lambda _: None)
+
+
+@pytest.mark.parametrize(
+    "message, retryable",
+    [
+        ("429 RESOURCE_EXHAUSTED", True),
+        ("503 Service Unavailable", True),
+        ("529 overloaded_error", True),
+        ("400 invalid request", False),
+        ("401 authentication failed", False),
+    ],
+)
+def test_which_errors_count_as_retryable(message, retryable):
+    assert is_retryable(RuntimeError(message)) is retryable
+
+
+def test_advisor_counts_its_retries(monkeypatch):
+    """A quota blip must show up in advisor_stats, not vanish into a random draw."""
+    advisor = ClaudeAdvisor(
+        model_name="random_forest", space=SPACE, seed=2, budget=6, api_key="k", retry_attempts=3, retry_base_delay=0.0
+    )
+    calls = {"n": 0}
+
+    def flaky(prompt):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise RuntimeError("429 RESOURCE_EXHAUSTED")
+        return json.dumps({"proposals": [{"params": {"max_depth": 9}}]})
+
+    monkeypatch.setattr(advisor, "_call_model", flaky)
+    suggestion = advisor.suggest()
+    assert suggestion.source == "claude", "the retry should have rescued this trial"
+    assert advisor.stats["api_retries"] == 2
+    assert advisor.stats["fallback_random"] == 0

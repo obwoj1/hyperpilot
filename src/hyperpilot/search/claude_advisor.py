@@ -22,7 +22,7 @@ import logging
 from typing import Any
 
 from ..config import get_settings
-from .base import Advisor, Suggestion
+from .base import Advisor, Suggestion, call_with_backoff
 from .gemini import _extract_json, _signature
 from .prompts import SYSTEM_INSTRUCTION, build_prompt
 
@@ -44,6 +44,8 @@ class ClaudeAdvisor(Advisor):
         api_key: str | None = None,
         model: str | None = None,
         effort: str | None = None,
+        retry_attempts: int = 4,
+        retry_base_delay: float = 2.0,
         **kwargs: Any,
     ) -> None:
         # ``temperature`` is accepted by the registry for symmetry with the
@@ -63,14 +65,22 @@ class ClaudeAdvisor(Advisor):
         self._client: Any = None
         self._queue: list[Suggestion] = []
         self._seen: set[str] = set()
+        self.retry_attempts = retry_attempts
+        self.retry_base_delay = retry_base_delay
         self.stats = {
             "api_calls": 0,
+            "api_retries": 0,
             "api_failures": 0,
             "proposals_accepted": 0,
             "proposals_rejected_duplicate": 0,
             "fallback_random": 0,
             "last_error": None,
         }
+
+    def _note_retry(self, attempt: int, exc: BaseException, delay: float) -> None:
+        """A rate limit is worth waiting out; record that we did."""
+        self.stats["api_retries"] += 1
+        log.info("Claude call attempt %d failed (%s); retrying in %.1fs", attempt, type(exc).__name__, delay)
 
     # -- status -------------------------------------------------------
     @property
@@ -130,7 +140,12 @@ class ClaudeAdvisor(Advisor):
         )
 
         try:
-            raw = self._call_model(prompt)
+            raw = call_with_backoff(
+                lambda: self._call_model(prompt),
+                attempts=self.retry_attempts,
+                base_delay=self.retry_base_delay,
+                on_retry=self._note_retry,
+            )
             payload = _extract_json(raw)
             self.stats["api_calls"] += 1
         except Exception as exc:
