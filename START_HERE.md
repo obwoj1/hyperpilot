@@ -20,7 +20,7 @@ pip install -r requirements-dev.txt && pytest
 97 tests should pass. No API key, no database, no network needed.
 
 ```bash
-streamlit run app/Home.py
+streamlit run app/main.py
 ```
 
 ## Put it on GitHub

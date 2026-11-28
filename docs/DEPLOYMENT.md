@@ -7,13 +7,16 @@ target, deploy it early, and test it from a machine that has never run the repo.
 
 Free, links straight to the GitHub repo, redeploys on push, and has a secrets UI.
 
-1. Push to GitHub with `app/Home.py` present.
+1. Push to GitHub with `app/main.py` present.
 2. <https://share.streamlit.io> → **New app** → pick the repo and branch.
-3. **Main file path:** `app/Home.py`
+3. **Main file path:** `app/main.py`
 4. **Advanced settings → Secrets**, paste:
 
    ```toml
-   GEMINI_API_KEY = "..."
+   HYPERPILOT_LLM_PROVIDER = "claude"
+   ANTHROPIC_API_KEY = "..."
+   ANTHROPIC_MODEL = "claude-opus-5-5"
+   GEMINI_API_KEY = "..."          # optional second LLM arm
    MONGODB_URI = "mongodb+srv://..."
    MONGODB_DB = "hyperpilot"
    ```
@@ -28,9 +31,9 @@ If the app sleeps on inactivity, wake it ten minutes before presenting.
 
 1. Create a Space, SDK **Streamlit**, hardware CPU basic.
 2. Push this repo to the Space remote.
-3. Add a root `app.py` containing `exec(open("app/Home.py").read())`, or set
-   `app_file: app/Home.py` in the Space's README front-matter.
-4. **Settings → Variables and secrets** → add `GEMINI_API_KEY` and `MONGODB_URI`.
+3. Add a root `app.py` containing `exec(open("app/main.py").read())`, or set
+   `app_file: app/main.py` in the Space's README front-matter.
+4. **Settings → Variables and secrets** → add `ANTHROPIC_API_KEY` and `MONGODB_URI`.
 
 ## Option C — Docker (for the serving API, or any container host)
 
@@ -65,7 +68,7 @@ automatically on first connect — see `store/mongo.py`.
 
 Keep it under about 20 seconds and under 10 MB, or GitHub will not render it inline.
 
-1. Run the app locally with `GEMINI_API_KEY` **and** `MONGODB_URI` set, so the
+1. Run the app locally with `ANTHROPIC_API_KEY` **and** `MONGODB_URI` set, so the
    sidebar shows both backends live.
 2. Pre-run a few studies so the Leaderboard and Registry pages are not empty.
 3. Record this path: **Home** (pick hybrid, run a 8-trial study, charts appear)

@@ -61,7 +61,7 @@ pip install -r requirements.txt
 ### Run it
 
 ```bash
-streamlit run app/Home.py
+streamlit run app/main.py
 ```
 
 ```bash
@@ -73,21 +73,25 @@ python -m hyperpilot.cli compare --dataset adult --strategies random,optuna,gemi
 ```
 
 **No credentials are required.** With no `.env` file, HyperPilot writes to a local
-JSONL store and the Gemini strategy falls back to random draws, clearly labelled
+JSONL store and both LLM strategies fall back to random draws, clearly labelled
 as such. To enable the real backends, copy `.env.example` to `.env` and fill in:
 
 | Variable | Effect when set | Effect when missing |
 | :--- | :--- | :--- |
-| `GEMINI_API_KEY` | LLM proposes configurations | trials labelled `gemini:fallback-random` |
+| `ANTHROPIC_API_KEY` | the `claude` arm proposes configurations | trials labelled `claude:fallback-random` |
+| `GEMINI_API_KEY` | the `gemini` arm proposes configurations | trials labelled `gemini:fallback-random` |
+| `HYPERPILOT_LLM_PROVIDER` | which LLM `hybrid` warm-starts from (`claude` or `gemini`) | defaults to `claude` |
 | `MONGODB_URI` | trials/studies/deployments persist to Atlas | local `artifacts/store/*.jsonl` |
 
 ---
 
 ## 📊 Dataset
 
-* **Source:** [Adult / Census Income (OpenML 1590)](https://www.openml.org/d/1590) — primary · [Breast Cancer Wisconsin](https://scikit-learn.org/stable/datasets/toy_dataset.html#breast-cancer-dataset) — offline smoke dataset · [German Credit (OpenML 31)](https://www.openml.org/d/31)
-* **Description:** Adult is ~48,000 rows and 14 mixed numeric/categorical features (age, education, occupation, hours-per-week, …). The binary target is whether annual income exceeds \$50K; roughly 24% positive, so it is imbalanced enough that accuracy alone would be misleading — ROC-AUC is the optimization objective.
-* **Data Pipeline:** Nothing is tracked in git. `hyperpilot.data.load_dataset()` fetches from OpenML on first use and caches under `artifacts/data/`. Breast Cancer ships with scikit-learn and needs no network, which is what CI and the test suite use.
+* **Headline:** [kc1 (OpenML 1067)](https://www.openml.org/d/1067) — 2,109 software modules, 21 numeric code-complexity features, target = did the module turn out to have a defect. 15.5% positive, so accuracy alone would be misleading and ROC-AUC is the optimization objective.
+* **Second dataset:** [electricity (OpenML 151)](https://www.openml.org/d/151) — 8,000 rows (subsampled), 8 features, 42.4% positive. Confirms the result is not specific to one table.
+* **Offline smoke dataset:** [Breast Cancer Wisconsin](https://scikit-learn.org/stable/datasets/toy_dataset.html#breast-cancer-dataset) — ships with scikit-learn, needs no network, which is what CI and the test suite use. Also available: `adult`, `credit_g`, `madelon`, `jasmine`.
+* **Why kc1 and not Adult.** A dataset only demonstrates tuning if tuning actually moves the score on it. `scripts/dataset_headroom.py` measures **tuning headroom** — best-of-20-random minus the library default — across every candidate. kc1 scored 0.0222; Adult, the obvious choice, scored 0.0029, which is inside the noise. Running the comparison on Adult would have produced a null result and taught us nothing about the strategies. Full screen: `assets/results/headroom.csv`.
+* **Data Pipeline:** Nothing is tracked in git. `hyperpilot.data.load_dataset()` fetches from OpenML on first use and caches under `artifacts/data/`.
 
 Each dataset is split **three** ways, not two:
 

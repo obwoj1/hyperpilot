@@ -19,7 +19,7 @@ fmt:  ## auto-format
 	ruff format . && ruff check --fix .
 
 app:  ## run the Streamlit UI
-	streamlit run app/Home.py
+	streamlit run app/main.py
 
 api:  ## run the prediction API
 	uvicorn hyperpilot.serve.api:app --reload
@@ -28,7 +28,7 @@ smoke:  ## quick end-to-end study, no credentials needed
 	python -m hyperpilot.cli run --dataset breast_cancer --model logistic_regression \
 		--strategy random --trials 5 --folds 2 --local-store --promote
 
-experiments:  ## the full headline comparison (needs GEMINI_API_KEY)
+experiments:  ## the full headline comparison (needs ANTHROPIC_API_KEY)
 	scripts/run_experiments.sh
 
 clean:  ## remove generated artifacts and caches

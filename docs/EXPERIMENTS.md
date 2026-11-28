@@ -12,7 +12,8 @@ that matters is **trials to reach the baseline's best score**, reported by the
 ## How to run the headline experiment
 
 ```bash
-export GEMINI_API_KEY=...    # required, or the gemini arms are just random search
+export ANTHROPIC_API_KEY=... # required, or the claude/hybrid arms are just random search
+export GEMINI_API_KEY=...    # optional second LLM arm
 export MONGODB_URI=...       # optional, but this is where the results should live
 
 python -m hyperpilot.cli compare \

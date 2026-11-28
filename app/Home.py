@@ -1,6 +1,6 @@
 """HyperPilot - home page and single-study runner.
 
-    streamlit run app/Home.py
+    streamlit run app/main.py   # Home is a page of the app shell, not the entry point
 
 This page is written for someone who has never seen the project. The plain
 language is deliberate and so is what is *missing*: search-space JSON, fold

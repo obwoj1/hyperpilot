@@ -22,7 +22,7 @@ If you break that, the comparison stops meaning anything.
 
 - one loop: `optimize.run_study()` — the only code that fits a model
 - one space: `spaces.SEARCH_SPACES` — sampled by random, converted to Optuna
-  distributions, and serialized into the Gemini prompt
+  distributions, and serialized into the LLM prompt
 - one objective: `models.cross_validate_params()`
 
 ## Layout
@@ -47,7 +47,7 @@ tests/          97 tests, all offline
 ```bash
 pytest                                    # 97 tests, no credentials needed
 ruff check . && ruff format --check .     # CI runs exactly this
-streamlit run app/Home.py                 # the UI
+streamlit run app/main.py                 # the UI
 python -m hyperpilot.cli run --help
 python -m hyperpilot.cli compare --dataset adult --strategies random,optuna --trials 20
 ```
@@ -57,14 +57,20 @@ python -m hyperpilot.cli compare --dataset adult --strategies random,optuna --tr
 - **Three splits, not two.** `train` tunes, `validation` drives the promotion
   gate, `test` is read once for reporting. Never let the gate touch `test` —
   that is what makes the published number honest.
-- **Never credit the LLM for a random result.** If the Gemini call fails or no
-  key is set, the trial is a random draw labelled `claude:fallback-random` and
-  counted in `advisor_stats`. Keep that labelling intact.
+- **Never credit the LLM for a random result.** If the LLM call fails or no key
+  is set, the trial is a random draw labelled `<provider>:fallback-random` and
+  counted in `advisor_stats`. Keep that labelling intact. A run whose
+  `fallback_random` is above zero is not evidence about the LLM arm — it is a
+  blend, and must be reported as one. This caught a quota outage that would
+  otherwise have been published as a result.
 - **Treat model output as hostile.** `spaces.coerce_params()` clips, casts and
   drops. Raw LLM output must never reach an estimator unvalidated.
 - **Degrade, never crash.** No `MONGODB_URI` → local JSONL store. No
-  `GEMINI_API_KEY` → random fallback. A failed trial is recorded and the loop
-  continues. A search that dies on trial 14 of 20 has wasted the whole budget.
+  `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` → random fallback. A rate limit is
+  retried with backoff (`call_with_backoff` in `search/base.py`) and counted in
+  `api_retries` before it is allowed to become a fallback. A failed trial is
+  recorded and the loop continues. A search that dies on trial 14 of 20 has
+  wasted the whole budget.
 - **`preprocessor` output must stay dense.** `HistGradientBoostingClassifier`
   rejects sparse input; `OneHotEncoder` needs `sparse_output=False`. This bug
   shipped once already — see `tests/test_models.py` mixed-type tests.
@@ -79,14 +85,21 @@ python -m hyperpilot.cli compare --dataset adult --strategies random,optuna --tr
   `STRATEGIES`. Shared tests run against every registered strategy.
 - **New store backend:** implement `ExperimentStore`; keep `test_store.py` green.
 
-## Open questions the team has not settled
+## Settled, and how
 
-- Which dataset is the headline. Breast cancer is saturated (~0.99 AUC, gap
-  between strategies measured at 0.0007 — noise). Adult is the current pick but
-  tuning may not move it much either; a "tuning headroom" measurement across
-  candidates was started and not finished.
+- **Headline dataset: `kc1`.** Chosen by measured tuning headroom, not by vibes.
+  `scripts/dataset_headroom.py` screened 14 candidates (`assets/results/headroom.csv`,
+  `headroom-large.csv`); kc1 and madelon tied highest at 0.0222, and Adult —
+  the previous pick — came in at 0.0029, which is noise. **Headroom near zero
+  means no search strategy can be shown to beat another there**, so screening
+  first is not optional. `electricity` (0.0104) is the second dataset.
+- **Three seeds (472, 1, 2).** Enough to expose the variance that matters: on
+  kc1, Optuna had the better average cost but failed outright on one seed.
+  A single-seed table would have hidden that.
+
+## Open questions
+
 - Whether to add a second model family so results are not boosting-specific.
-- How many seeds is convincing. Three is the current plan.
 
 ## Don't
 

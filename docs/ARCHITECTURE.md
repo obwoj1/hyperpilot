@@ -80,8 +80,10 @@ Nothing in the pipeline is allowed to be a hard dependency on a credential:
 | :--- | :--- |
 | `MONGODB_URI` | the local JSONL store is used; the UI says `local` in the sidebar |
 | MongoDB unreachable | logged warning, same fallback, run continues |
-| `GEMINI_API_KEY` | trials are random draws labelled `gemini:fallback-random` |
-| a Gemini call fails | counted in `api_failures`, that one trial falls back, run continues |
+| `ANTHROPIC_API_KEY` | `claude` trials are random draws labelled `claude:fallback-random` |
+| `GEMINI_API_KEY` | `gemini` trials are random draws labelled `gemini:fallback-random` |
+| a rate limit (429) | retried with exponential backoff, counted in `api_retries` |
+| an LLM call fails for good | counted in `api_failures`, that one trial falls back, run continues |
 | a trial raises | recorded with `status: failed`, the advisor is told, the loop continues |
 
 This is partly so a grader can clone and run with no setup, and partly because a
