@@ -85,6 +85,22 @@ as such. To enable the real backends, copy `.env.example` to `.env` and fill in:
 
 ---
 
+## 📤 Bring your own data
+
+The site has an **upload** page: drop in a CSV, pick which column holds the
+answer, and watch the search run attempt by attempt. The best-so-far line steps
+up, stalls and steps up again, which is what hyperparameter tuning looks like
+when it is not hidden behind a progress bar.
+
+Uploads go through the same three-way split, the same objective and the same
+guardrails as the published experiments, so a result from an uploaded file is
+comparable with one from the tables above. Identifier-like columns are dropped,
+targets that are not binary are refused with an explanation, and if the LLM
+cannot be reached the attempts are drawn at random and **said to be** random on
+the chart.
+
+---
+
 ## 📊 Dataset
 
 * **Headline:** [kc1 (OpenML 1067)](https://www.openml.org/d/1067) — 2,109 software modules, 21 numeric code-complexity features, target = did the module turn out to have a defect. 15.5% positive, so accuracy alone would be misleading and ROC-AUC is the optimization objective.
@@ -234,7 +250,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-97 tests, no network and no credentials required. They cover search-space
+106 tests, no network and no credentials required. They cover search-space
 sampling and coercion, split integrity, pipeline training, every advisor
 (including Gemini's failure modes via a stubbed client), both store backends,
 end-to-end studies, the promotion gate and rollback, and the CLI.

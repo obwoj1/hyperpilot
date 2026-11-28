@@ -53,6 +53,7 @@ PAGES = [
     st.Page("pages/2_Leaderboard.py", title="Leaderboard", icon=":material/leaderboard:"),
     st.Page("pages/3_Registry.py", title="Registry", icon=":material/inventory_2:"),
     st.Page("pages/4_Predict.py", title="Predict", icon=":material/bolt:"),
+    st.Page("pages/5_Your_own_data.py", title="Your own data", icon=":material/upload_file:"),
 ]
 
 st.navigation(PAGES, position="top").run()

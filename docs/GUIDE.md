@@ -185,17 +185,18 @@ check.** That holds up under questioning in a way "our AI is 2x faster" does not
 
 ## 9. Where the project is
 
-**Done:** the code, 97 automated tests, the dashboard, the dataset decision, both
+**Done:** the code, 106 automated tests, the dashboard, the dataset decision, both
 AI integrations, the deployment gate, CI green on every push, the site live at
-<https://hyperpilot.streamlit.app/>, and clean results on two datasets.
+<https://hyperpilot.streamlit.app/>, clean results on two datasets, and the
+**upload your own spreadsheet** page where you watch the tuning happen attempt
+by attempt.
 
 **Left:**
 
-1. **Upload your own dataset** on the site, and watch the tuning happen live
-2. **`demo.gif`** recorded and embedded in the README
-3. **The Gemini arm re-run.** Its free quota ran out. It comes back daily.
-4. **Dr. Dacon added to the repo.** We need his GitHub username.
-5. **Everyone's commits.** Part of the grade, and it's the thing we're short on.
+1. **`demo.gif`** recorded and embedded in the README
+2. **The Gemini arm re-run.** Its free quota ran out. It comes back daily.
+3. **Dr. Dacon added to the repo.** We need his GitHub username.
+4. **Everyone's commits.** Part of the grade, and it's the thing we're short on.
 
 **Who is doing what:**
 

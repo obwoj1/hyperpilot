@@ -100,6 +100,17 @@ class Dataset:
         }
 
 
+def _wide_text_columns(X: pd.DataFrame, limit: int = 200) -> list[str]:
+    """Non-numeric columns with too many distinct values to one-hot encode.
+
+    Checked via :func:`_split_columns` rather than ``dtype == object``: pandas
+    3 gives string columns a ``str`` dtype, so the object comparison silently
+    matched nothing and every identifier column sailed through.
+    """
+    _, categorical = _split_columns(X)
+    return [c for c in categorical if X[c].nunique(dropna=True) > limit]
+
+
 def _split_columns(X: pd.DataFrame) -> tuple[list[str], list[str]]:
     numeric = X.select_dtypes(include=["number", "bool"]).columns.tolist()
     categorical = [c for c in X.columns if c not in numeric]
@@ -149,21 +160,33 @@ def _fetch_raw(name: str) -> tuple[pd.DataFrame, pd.Series, str]:
     return X, y, positive
 
 
-def load_dataset(
-    name: str = "breast_cancer",
+#: An uploaded table smaller than this cannot be split three ways and
+#: cross-validated without folds that are mostly empty.
+MIN_UPLOAD_ROWS = 60
+
+#: Guardrail for a hostile or careless upload. 200 distinct values in a text
+#: column is an identifier, not a category, and one-hot encoding it would blow
+#: the feature count up for no signal.
+MAX_CATEGORY_CARDINALITY = 200
+
+
+def split_dataset(
+    X: pd.DataFrame,
+    y: pd.Series,
     *,
+    name: str,
+    positive: str,
     seed: int = 472,
     val_size: float = 0.2,
     test_size: float = 0.2,
     max_rows: int | None = None,
 ) -> Dataset:
-    """Load, subsample and split one of the datasets in :data:`DATASETS`."""
-    if name not in DATASETS:
-        raise KeyError(f"unknown dataset {name!r}; choose from {sorted(DATASETS)}")
+    """Three-way split shared by the built-in catalogue and uploaded files.
 
+    Built-ins and uploads must go through the same splitter, or a result
+    produced from an upload would not be comparable with a published one.
+    """
     from sklearn.model_selection import train_test_split
-
-    X, y, positive = _fetch_raw(name)
 
     if max_rows is not None and len(X) > max_rows:
         X, _, y, _ = train_test_split(X, y, train_size=max_rows, random_state=seed, stratify=y)
@@ -187,6 +210,147 @@ def load_dataset(
         categorical_cols=categorical,
         positive_label=positive,
     )
+
+
+def load_dataset(
+    name: str = "breast_cancer",
+    *,
+    seed: int = 472,
+    val_size: float = 0.2,
+    test_size: float = 0.2,
+    max_rows: int | None = None,
+) -> Dataset:
+    """Load, subsample and split one of the datasets in :data:`DATASETS`."""
+    if name not in DATASETS:
+        raise KeyError(f"unknown dataset {name!r}; choose from {sorted(DATASETS)}")
+
+    X, y, positive = _fetch_raw(name)
+    return split_dataset(
+        X,
+        y,
+        name=name,
+        positive=positive,
+        seed=seed,
+        val_size=val_size,
+        test_size=test_size,
+        max_rows=max_rows,
+    )
+
+
+def target_candidates(df: pd.DataFrame) -> list[str]:
+    """Columns of ``df`` that could serve as a binary target.
+
+    Exactly two distinct non-null values. Anything else is not a binary
+    classification target and the page should not offer it.
+    """
+    out = []
+    for col in df.columns:
+        values = df[col].dropna().unique()
+        if len(values) == 2:
+            out.append(str(col))
+    return out
+
+
+def describe_upload(df: pd.DataFrame, target: str) -> dict:
+    """What is wrong with this table, if anything, in the user's terms.
+
+    Returns ``{"errors": [...], "warnings": [...], "labels": [...]}``. Errors
+    block the run; warnings are shown and the run proceeds.
+    """
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    if target not in df.columns:
+        return {"errors": [f"There is no column called {target!r}."], "warnings": [], "labels": []}
+
+    y_raw = df[target]
+    labels = sorted(str(v) for v in y_raw.dropna().unique())
+
+    if len(labels) != 2:
+        errors.append(
+            f"The column {target!r} has {len(labels)} different values. "
+            "This tool does two-way classification, so the answer column needs "
+            "exactly two, like yes/no or 0/1."
+        )
+
+    features = df.drop(columns=[target])
+    if features.shape[1] == 0:
+        errors.append("There are no other columns left to learn from.")
+
+    usable = len(df.dropna(subset=[target]))
+    if usable < MIN_UPLOAD_ROWS:
+        errors.append(
+            f"Only {usable} rows have an answer in {target!r}. "
+            f"At least {MIN_UPLOAD_ROWS} are needed to split the data three ways "
+            "and still cross-validate."
+        )
+
+    if len(labels) == 2:
+        counts = y_raw.dropna().astype(str).value_counts()
+        rarest = int(counts.min())
+        if rarest < 10:
+            errors.append(
+                f"The rarer answer appears only {rarest} times. That is too few "
+                "to put some in training, some in validation and some in test."
+            )
+        elif rarest / counts.sum() < 0.05:
+            warnings.append(
+                f"The classes are very unbalanced ({rarest} of {int(counts.sum())} rows). "
+                "ROC-AUC handles this better than accuracy would, which is why it "
+                "is the score being optimized, but expect a low F1."
+            )
+
+    missing = df[target].isna().sum()
+    if missing:
+        warnings.append(f"{int(missing)} rows have no answer in {target!r} and will be dropped.")
+
+    wide = _wide_text_columns(features, MAX_CATEGORY_CARDINALITY)
+    if wide:
+        warnings.append(
+            f"Dropping {', '.join(map(str, wide[:3]))}"
+            + (f" and {len(wide) - 3} more" if len(wide) > 3 else "")
+            + f": over {MAX_CATEGORY_CARDINALITY} distinct text values, which is an ID, not a category."
+        )
+
+    return {"errors": errors, "warnings": warnings, "labels": labels}
+
+
+def dataset_from_frame(
+    df: pd.DataFrame,
+    *,
+    target: str,
+    positive_label: str,
+    name: str = "uploaded",
+    seed: int = 472,
+    max_rows: int | None = 12000,
+) -> Dataset:
+    """Build a :class:`Dataset` from an uploaded table.
+
+    Validate with :func:`describe_upload` first; this raises on the same
+    conditions but with developer-facing messages.
+    """
+    if target not in df.columns:
+        raise KeyError(f"no column named {target!r}")
+
+    frame = df.dropna(subset=[target]).copy()
+    y_raw = frame[target].astype(str).str.strip()
+    labels = sorted(y_raw.unique())
+    if len(labels) != 2:
+        raise ValueError(f"{target!r} has {len(labels)} distinct values, need exactly 2")
+
+    positive = str(positive_label).strip()
+    if positive not in labels:
+        raise ValueError(f"positive label {positive!r} is not one of {labels}")
+
+    X = frame.drop(columns=[target])
+    wide = _wide_text_columns(X, MAX_CATEGORY_CARDINALITY)
+    if wide:
+        X = X.drop(columns=wide)
+    if X.shape[1] == 0:
+        raise ValueError("no usable feature columns remain")
+
+    y = (y_raw == positive).astype(int).rename("target")
+    return split_dataset(X, y, name=name, positive=positive, seed=seed, max_rows=max_rows)
 
 
 def dataset_choices() -> list[tuple[str, str]]:
