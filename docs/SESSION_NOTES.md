@@ -6,7 +6,7 @@ different Claude, or just you in a week — doesn't start from nothing.
 ## What exists
 
 A working scaffold. Not a finished project, and several decisions are still open
-(see below). 78 tests pass offline with no API key and no database.
+(see below). 80 tests pass offline with no API key and no database.
 
 | Piece | State |
 | :--- | :--- |

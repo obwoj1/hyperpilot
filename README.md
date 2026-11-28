@@ -47,7 +47,7 @@ team to divide up together.
 
 ```bash
 # Clone the repository
-git clone https://github.com/<org>/hyperpilot.git
+git clone https://github.com/obwoj1/hyperpilot.git
 cd hyperpilot
 
 # Create a virtual environment
@@ -180,7 +180,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-74 tests, no network and no credentials required. They cover search-space
+80 tests, no network and no credentials required. They cover search-space
 sampling and coercion, split integrity, pipeline training, every advisor
 (including Gemini's failure modes via a stubbed client), both store backends,
 end-to-end studies, the promotion gate and rollback, and the CLI.

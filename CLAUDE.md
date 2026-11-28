@@ -39,13 +39,13 @@ src/hyperpilot/
   search/       random · optuna_tpe · gemini · hybrid, + prompts.py
   store/        mongo.py and local.py behind base.py
 app/            Streamlit UI, Home.py + pages/
-tests/          78 tests, all offline
+tests/          80 tests, all offline
 ```
 
 ## Commands
 
 ```bash
-pytest                                    # 78 tests, no credentials needed
+pytest                                    # 80 tests, no credentials needed
 ruff check . && ruff format --check .     # CI runs exactly this
 streamlit run app/Home.py                 # the UI
 python -m hyperpilot.cli run --help
