@@ -9,6 +9,7 @@ mounts, so they never worry about chrome.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -17,6 +18,23 @@ import streamlit as st
 _APP = Path(__file__).resolve().parent
 if str(_APP) not in sys.path:
     sys.path.insert(0, str(_APP))
+
+# Streamlit Community Cloud keeps secrets in st.secrets. hyperpilot.config
+# reads plain environment variables so the package stays usable from the CLI,
+# so copy anything set in secrets across before the config is first read.
+for _key in (
+    "GEMINI_API_KEY",
+    "GEMINI_MODEL",
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_MODEL",
+    "MONGODB_URI",
+    "HYPERPILOT_LLM_PROVIDER",
+):
+    try:
+        if _key in st.secrets and not os.environ.get(_key):
+            os.environ[_key] = str(st.secrets[_key])
+    except Exception:  # no secrets file locally - that is the normal case
+        break
 
 st.set_page_config(
     page_title="HyperPilot",

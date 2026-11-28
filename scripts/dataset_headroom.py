@@ -50,6 +50,12 @@ CANDIDATES: dict[str, tuple[int, str]] = {
     "sylvine": (41146, "1"),
     "bank-marketing": (1461, "2"),
     "nomao": (1486, "2"),
+    # Larger candidates: more rows and/or far more columns, for a second
+    # dataset that answers "does this hold on something more substantial?"
+    "electricity": (151, "UP"),
+    "APSFailure": (41138, "neg"),
+    "MiniBooNE": (41150, "True"),
+    "christine": (41142, "1"),
 }
 
 

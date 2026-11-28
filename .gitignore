@@ -34,3 +34,6 @@ mlruns/
 assets/*.mov
 assets/*.mp4
 assets/raw-recording*
+
+# Streamlit Cloud secrets (the example file is committed, the real one is not)
+.streamlit/secrets.toml
