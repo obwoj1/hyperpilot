@@ -10,7 +10,7 @@ you will be able to answer questions about this project.
 Dr. Dacon gave each team a developer-tool concept with a tech stack attached.
 Ours:
 
-> **AI-Powered Hyperparameter Optimization & Model Deployment Platform** — a tool
+> **AI-Powered Hyperparameter Optimization & Model Deployment Platform**, a tool
 > for machine-learning engineers that uses an LLM (Gemini), Google Cloud and
 > MongoDB to tune models intelligently and deploy them automatically.
 
@@ -20,7 +20,7 @@ template (dataset, model, evaluation, results), an embedded demo GIF, and a
 
 ## 2. The problem, in plain words
 
-Every machine-learning model has **settings you choose before training it** —
+Every machine-learning model has **settings you choose before training it**.
 how fast it learns, how complicated it's allowed to get. These are called
 **hyperparameters**. They are not learned from the data; a human picks them.
 
@@ -31,7 +31,7 @@ compute, and at company scale that's a large bill for guessing.
 **Our question:** if you ask an AI to pick the settings instead, does it reach a
 good model in **fewer attempts**?
 
-Not "a better model" — given unlimited attempts everything eventually converges.
+Not "a better model." Given unlimited attempts everything eventually converges.
 **Fewer attempts** is the claim, because attempts cost money.
 
 ## 3. What we built
@@ -44,10 +44,9 @@ that differs is who picks:
 | :--- | :--- |
 | **Random** | Blind guesses. The control group. |
 | **Statistical (Optuna TPE)** | A classical method that learns from past results. The serious competitor. |
-| **Gemini** | Google's AI reads the options and the results so far, then proposes. |
-| **Gemini → TPE** ("hybrid") | The AI picks the first six, then the statistical method takes over. |
-
-A fifth, **Claude**, is built and tested but needs a paid key, so it hasn't run.
+| **Claude** | The AI reads the options and the results so far, then proposes. This is the main AI arm. |
+| **Gemini** | Same prompt, same rules, different AI. Having two means a result isn't just one company's quirk. |
+| **AI → TPE** ("hybrid") | The AI picks the first six, then the statistical method takes over. |
 
 Plus the deployment half: a new model only replaces the current best one if it
 wins on data neither has seen, and any swap can be undone.
@@ -57,12 +56,12 @@ wins on data neither has seen, and any swap can be undone.
 We ended up on **one** dataset for the headline experiment: **KC1**.
 
 We *tested* ten candidates first, which is a different thing. That test measured
-"tuning headroom" — how much the score improves when you tune versus leaving the
+"tuning headroom," which is how much the score improves when you tune versus leaving the
 library defaults alone. If a dataset has no headroom, every strategy ties and the
 experiment proves nothing.
 
 That test saved the project. **Adult**, the dataset the README originally
-assumed, had headroom of 0.0029 — basically zero. **credit-g** was negative:
+assumed, had headroom of 0.0029, basically zero. **credit-g** was negative:
 tuning made it *worse*. KC1 had the most room, at 0.0222.
 
 ### What KC1 is
@@ -72,16 +71,16 @@ project, and the question is: **does this code contain a bug?**
 
 * 2,109 rows, split 1,265 train / 422 validation / 422 test
 * 21 numeric features, all measurements of the code itself
-* 15.5% of rows are defective — imbalanced, which is why we score with ROC-AUC
+* 15.5% of rows are defective, so it's imbalanced, which is why we score with ROC-AUC
   and not accuracy (a model that says "no bug" every time would be 84.5%
   accurate and useless)
 
 The features are standard software metrics:
 
-* **Size** — `loc` (lines of code), `lOCode`, `lOComment`, `lOBlank`
-* **Complexity** — `v(g)` cyclomatic complexity, `ev(g)`, `iv(g)`, `branchCount`
-* **Halstead measures** — `n`, `v`, `l`, `d`, `i`, `e`, `b`, `t`, `uniq_Op`,
-  `uniq_Opnd`, `total_Op`, `total_Opnd` — counts of operators and operands used
+* **Size**: `loc` (lines of code), `lOCode`, `lOComment`, `lOBlank`
+* **Complexity**: `v(g)` cyclomatic complexity, `ev(g)`, `iv(g)`, `branchCount`
+* **Halstead measures**: `n`, `v`, `l`, `d`, `i`, `e`, `b`, `t`, `uniq_Op`,
+  `uniq_Opnd`, `total_Op`, `total_Opnd`, counts of operators and operands used
   to estimate how hard the code is to understand
 
 "KC1" is just NASA's project code name. It isn't an acronym worth decoding.
@@ -91,7 +90,7 @@ a teammate is re-running the comparison on **jasmine** to check the result holds
 
 ## 5. What hyperparameters we actually tune
 
-Our main model is **histogram gradient boosting** — it builds many small decision
+Our main model is **histogram gradient boosting**. It builds many small decision
 trees, each correcting the last. Its five settings, and what each one does:
 
 | Setting | Range we allow | What it controls |
@@ -129,50 +128,74 @@ Demo order: **Run a study → Compare → Registry → Predict.**
 ## 7. What a "seed" is
 
 A seed is the number that controls the randomness. Same seed, same results, every
-time — that's what makes a run reproducible.
+time. That's what makes a run reproducible.
 
 One run can get lucky, so we run the whole experiment **three times with three
 different seeds** (472, 1, 2) and average. 472 is the course number.
 
 This is not a formality. Look what happened:
 
-| Attempts needed to match random search | seed 472 | seed 1 |
-| :--- | ---: | ---: |
-| Statistical (TPE) | **2** | **never** |
-| Gemini | 6 | 14 |
-| Gemini → TPE | 6 | 7 |
-| Random (the bar being matched) | 21 | 12 |
+| Attempts needed to match random search | seed 472 | seed 1 | seed 2 |
+| :--- | ---: | ---: | ---: |
+| Statistical (TPE) | **2** | **never** | 10 |
+| Claude | 3 | 3 | 10 |
+| Claude → TPE | 3 | 8 | **never** |
+| Random (the bar being matched) | 21 | 12 | 3 |
 
 TPE looked unbeatable on one seed and failed completely on the next. One seed
 would have given us a confident wrong answer.
 
 ## 8. Where the result stands
 
-Two of three seeds are in. The honest reading so far:
+All three seeds are in, on two different datasets, and every AI attempt was a
+real API call. Here's the honest reading.
 
-* **Everything beats random guessing.** The dataset choice was right.
-* **The hybrid is the most consistent** — 6 and 7 attempts, no disasters.
-* **TPE is fastest when it works and sometimes doesn't work.**
-* **Gemini found the single best model** on seed 472 (highest test score).
-* **The AI is slow in wall-clock time** — 671 seconds versus 34, almost all of it
-  waiting on the API. Nobody had measured this before. It's a real finding.
+**On kc1, the main dataset:**
 
-If this holds, our headline is *"the AI warm-start is the most reliable way to
-get there"* — not "AI wins." That's a better result than an inflated claim, and
-it's defensible under questioning.
+* Claude matched the random baseline in **5.3 attempts on average, versus
+  random's 12**, and it was the only method that got there on all three seeds.
+* TPE averaged 6.0, which is basically the same number, but it missed one seed
+  completely. So the thing that separates them isn't speed, it's reliability.
+* All four methods ended up within 0.004 of each other on the final score. That
+  was expected. Given enough attempts everything converges. Our claim was never
+  "better score," it was "fewer attempts."
+
+**On electricity, the second dataset: nothing worked.** Claude got to the
+baseline on one seed out of three. Random search got there on all three. That's
+a null result and we're reporting it.
+
+**Here's the part that actually makes us look good.** Before running either
+experiment we measured "tuning headroom" on every candidate dataset, which is
+just how much tuning improves on the defaults. kc1 scored 0.0222 and electricity
+scored 0.0104. The one with more headroom is the one where the methods separated.
+So the screening predicted the outcome before we ran anything.
+
+That's a better headline than "AI wins." We can say: **whether any search method
+can be told apart on a given dataset is predictable in advance, and cheap to
+check.** That holds up under questioning in a way "our AI is 2x faster" does not.
+
+**Two things we say out loud before anyone asks:**
+
+* The AI is **slower in real time**. 74 seconds versus TPE's 39 on kc1, and 301
+  versus 160 on electricity. Almost all of that is waiting on the API. Fewer
+  attempts is not the same as less time.
+* **Three seeds is not proof.** The numbers bounce around a lot (random needed
+  anywhere from 3 to 21 attempts). We're not claiming statistical significance
+  and nobody should ask us to.
 
 ## 9. Where the project is
 
-**Done:** the code, 88 automated tests, the dashboard, the dataset decision, the
-Gemini integration, the deployment gate, CI running green on every push.
+**Done:** the code, 97 automated tests, the dashboard, the dataset decision, both
+AI integrations, the deployment gate, CI green on every push, the site live at
+<https://hyperpilot.streamlit.app/>, and clean results on two datasets.
 
 **Left:**
 
-1. **A live public URL** — required, nothing deployed yet
+1. **Upload your own dataset** on the site, and watch the tuning happen live
 2. **`demo.gif`** recorded and embedded in the README
-3. **Results table** in the README — fills in when seed 3 finishes
-4. **Dr. Dacon added to the repo** — we need his GitHub username
-5. **Everyone's commits** — part of the grade
+3. **The Gemini arm re-run.** Its free quota ran out. It comes back daily.
+4. **Dr. Dacon added to the repo.** We need his GitHub username.
+5. **Everyone's commits.** Part of the grade, and it's the thing we're short on.
 
 **Who is doing what:**
 
@@ -180,7 +203,7 @@ Gemini integration, the deployment gate, CI running green on every push.
 | :--- | :--- |
 | Shane | Deploy to Streamlit Cloud, put the URL in the README, record the demo GIF |
 | Tariq | Run the comparison on the `jasmine` dataset, commit the results |
-| Kasaan | Review the search-space bounds in `spaces.py` — are they wide enough to matter? |
+| Kasaan | Review the search-space bounds in `spaces.py`. Are they wide enough to matter? |
 | Elijah | Check how categorical features are handled on `jasmine`, add a test |
 
 Work on a branch, push, open a pull request. Don't push straight to `main`.
@@ -195,7 +218,7 @@ always says "no defect" scores 84.5% accuracy and catches zero bugs. ROC-AUC
 measures how well the model separates the two classes.
 
 **"How do you know the AI isn't just getting lucky?"** Three seeds, averaged, and
-we report the variance. We also log where every proposal came from — if the API
+we report the variance. We also log where every proposal came from. If the API
 fails, that attempt is a random draw and is labelled as one, so the AI never gets
 credit for a result it didn't produce.
 
@@ -205,8 +228,8 @@ the published score came from the same data, the published score would be
 inflated.
 
 **"Where's the Google Cloud part?"** The brief named Vertex AI, Kubernetes and
-Cloud Build. We implemented the parts that carry the idea — the AI advisor, the
-MongoDB experiment store, the gated deployment — and documented the cloud
+Cloud Build. We implemented the parts that carry the idea, which are the AI advisor, the
+MongoDB experiment store and the gated deployment, and documented the cloud
 infrastructure as the deployment path rather than building it. A Kubernetes
 cluster would have produced no evidence for the claim we're testing. The
 reasoning is in `docs/DECISIONS.md`.
