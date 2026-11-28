@@ -185,6 +185,85 @@ tbody tr:hover { background: var(--hp-primary-soft); }
 .hp-lede { font-size: 1.02rem; color: var(--hp-body); max-width: 68ch; }
 hr { border-color: var(--hp-border); }
 
+/* ================= top navigation ================= */
+[data-testid="stHeader"] {
+  background: rgba(255,255,255,.86) !important;
+  backdrop-filter: saturate(180%) blur(14px);
+  border-bottom: 1px solid var(--hp-border);
+  height: 60px;
+}
+[data-testid="stHeader"]::after {
+  content: "HyperPilot";
+  position: absolute; left: 26px; top: 50%; transform: translateY(-50%);
+  font-weight: 700; font-size: 1.05rem; letter-spacing: -0.02em; color: var(--hp-ink);
+  pointer-events: none;
+}
+[data-testid="stTopNav"] { gap: 4px; margin-left: 150px; }
+[data-testid="stTopNavLink"] {
+  border-radius: 8px; padding: 7px 14px !important; font-weight: 500; font-size: .92rem;
+  color: var(--hp-body) !important; position: relative;
+  transition: color .16s var(--hp-ease), background .16s var(--hp-ease);
+}
+[data-testid="stTopNavLink"]:hover { background: var(--hp-primary-soft); color: var(--hp-primary) !important; }
+[data-testid="stTopNavLink"][aria-current="page"] {
+  color: var(--hp-primary) !important; background: var(--hp-primary-soft); font-weight: 600;
+}
+[data-testid="stTopNavLink"][aria-current="page"]::after {
+  content: ""; position: absolute; left: 14px; right: 14px; bottom: -11px;
+  height: 2px; background: var(--hp-primary); border-radius: 2px;
+}
+
+/* ================= hero ================= */
+.hp-hero {
+  position: relative; overflow: hidden;
+  border: 1px solid var(--hp-border); border-radius: 18px;
+  padding: 46px 44px 40px;
+  background:
+    radial-gradient(900px 300px at 12% -40%, rgba(30,64,175,.10), transparent 70%),
+    radial-gradient(700px 260px at 92% -10%, rgba(217,119,6,.12), transparent 70%),
+    var(--hp-card);
+  margin-bottom: 30px;
+}
+.hp-hero h1 {
+  font-size: clamp(2.1rem, 4.2vw, 3.1rem); line-height: 1.05;
+  margin: .35rem 0 .7rem; letter-spacing: -0.03em;
+}
+.hp-hero h1 em { font-style: normal; color: var(--hp-primary); }
+.hp-hero p { font-size: 1.06rem; max-width: 60ch; margin: 0; }
+.hp-hero .hp-rule {
+  width: 54px; height: 3px; border-radius: 2px; margin-bottom: 18px;
+  background: linear-gradient(90deg, var(--hp-primary), var(--hp-accent));
+}
+
+/* ================= stat strip ================= */
+.hp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 6px 0 30px; }
+.hp-stat {
+  background: var(--hp-card); border: 1px solid var(--hp-border); border-radius: 12px;
+  padding: 16px 18px; transition: transform .18s var(--hp-ease), box-shadow .18s var(--hp-ease),
+              border-color .18s var(--hp-ease);
+}
+.hp-stat:hover { transform: translateY(-3px); box-shadow: 0 10px 26px rgba(15,23,42,.08); border-color: #cbd5e1; }
+.hp-stat .k {
+  font-family: 'Fira Code', monospace; font-size: 1.55rem; font-weight: 500;
+  color: var(--hp-ink); line-height: 1.1;
+}
+.hp-stat .k.accent { color: var(--hp-accent); }
+.hp-stat .v {
+  font-size: .78rem; color: var(--hp-muted); text-transform: uppercase;
+  letter-spacing: .06em; margin-top: 4px;
+}
+
+/* ================= section headers ================= */
+.hp-section { display: flex; align-items: baseline; gap: 12px; margin: 2.2rem 0 .4rem; }
+.hp-section h2 { margin: 0; }
+.hp-section .n {
+  font-family: 'Fira Code', monospace; font-size: .8rem; color: var(--hp-accent);
+  border: 1px solid var(--hp-accent); border-radius: 6px; padding: 1px 7px;
+}
+
+/* the sidebar is collapsed by default now; keep it usable if opened */
+[data-testid="stSidebar"] { border-right: 1px solid var(--hp-border); }
+
 /* ---- respect the OS setting ---- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -206,3 +285,29 @@ def inject() -> None:
 def eyebrow(text: str) -> None:
     """A small amber label above a heading."""
     st.markdown(f'<span class="hp-eyebrow">{text}</span>', unsafe_allow_html=True)
+
+
+def hero(title_html: str, lede: str) -> None:
+    """The landing block at the top of a page."""
+    st.markdown(
+        f'<div class="hp-hero"><div class="hp-rule"></div><h1>{title_html}</h1><p>{lede}</p></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def stats(items: list[tuple[str, str]], accent_first: bool = True) -> None:
+    """A row of small key/label cards under the hero."""
+    cells = "".join(
+        f'<div class="hp-stat"><div class="k{" accent" if accent_first and i == 0 else ""}">{k}</div>'
+        f'<div class="v">{v}</div></div>'
+        for i, (k, v) in enumerate(items)
+    )
+    st.markdown(f'<div class="hp-stats">{cells}</div>', unsafe_allow_html=True)
+
+
+def section(number: str, title: str) -> None:
+    """A numbered section heading."""
+    st.markdown(
+        f'<div class="hp-section"><span class="n">{number}</span><h2>{title}</h2></div>',
+        unsafe_allow_html=True,
+    )

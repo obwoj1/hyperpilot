@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
-from _theme import eyebrow
+from _theme import eyebrow, hero, section, stats
 
 from _shared import convergence_chart, page_setup, sidebar_status, trial_scatter, trials_table
 
@@ -37,23 +37,28 @@ FRIENDLY = {
     "hybrid": ("AI, then statistics", "The AI picks the opening moves, then the statistical search takes over."),
 }
 
-st.title("HyperPilot")
-st.markdown(
-    '<p class="hp-lede">Every machine-learning model has settings you must choose before training it. '
-    "Choosing badly makes the model worse, and there is no formula for choosing well - so people try "
-    "combinations, and each try costs time and money. <b>HyperPilot asks an AI to choose, and measures "
-    "whether that reaches a good model in fewer tries.</b></p>",
-    unsafe_allow_html=True,
+hero(
+    "Stop guessing your <em>model settings</em>.",
+    "Every machine-learning model has settings you must choose before training it. Choose badly and the "
+    "model is worse, and there is no formula for choosing well - so people try combinations, and every "
+    "try costs time and money. HyperPilot puts an AI in that loop and measures whether it gets to a good "
+    "model in fewer tries.",
 )
 
-st.write("")
+stats(
+    [
+        ("5", "search strategies raced"),
+        ("1", "shared loop, space and split"),
+        ("3", "way data split, so the number is honest"),
+        ("0.047", "AUC between the best and worst settings"),
+    ]
+)
 
 # -- controls --------------------------------------------------------------
 left, right = st.columns([2, 3], gap="large")
 
 with left:
-    eyebrow("Step 1")
-    st.subheader("Set up a run")
+    section("01", "Set up a run")
 
     choices = dataset_choices()
     dataset = st.selectbox("Dataset", [c[0] for c in choices], format_func=lambda k: dict(choices)[k])
@@ -78,8 +83,7 @@ with left:
 
 with right:
     spec = DATASETS[dataset]
-    eyebrow("The data")
-    st.subheader(spec["label"].split("(")[0].strip())
+    section("02", spec["label"].split("(")[0].strip())
     st.caption(spec["label"])
 
     st.markdown(

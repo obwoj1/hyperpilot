@@ -44,7 +44,9 @@ SERIES_1 = "#1e40af"
 
 
 def page_setup(title: str, icon: str = "🛩️") -> None:
-    st.set_page_config(page_title=f"HyperPilot - {title}", page_icon=icon, layout="wide")
+    """Per-page setup. The shell in ``main.py`` owns page config and the
+    stylesheet; re-injecting the CSS here is cheap and keeps each page
+    runnable on its own during development."""
     _theme.inject()
 
 
