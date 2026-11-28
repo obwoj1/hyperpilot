@@ -13,11 +13,7 @@ from hyperpilot.models import PRIMARY_METRIC
 page_setup("Leaderboard", "🗂️")
 store = sidebar_status()
 
-hero(
-    "Every run, <em>kept</em>.",
-    "Nothing is thrown away. Each attempt is recorded with the settings it used, the score it got "
-    "and who proposed it - so any number on this site can be traced back to the run that produced it.",
-)
+hero("Every run, <em>kept</em>.", "Each attempt, its settings, and who proposed it.")
 st.caption(f"Served from the `{store.backend}` experiment store.")
 
 studies = store.list_studies(limit=200)

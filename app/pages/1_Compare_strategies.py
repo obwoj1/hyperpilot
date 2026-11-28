@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
-from _theme import hero, section, verdict
+from _theme import hero, verdict
 
 from _shared import convergence_chart, page_setup, sidebar_status
 
@@ -30,16 +30,12 @@ FRIENDLY = {
 page_setup("Compare strategies", "📊")
 store = sidebar_status()
 
-hero(
-    "Which one gets there <em>first</em>?",
-    "Same data, same model, same number of attempts. The only thing that changes is who picks the "
-    "settings. Whoever reaches a good model in the fewest attempts wins - because every attempt is "
-    "compute somebody pays for.",
-)
+hero("Which gets there <em>first</em>?", "Same data, same budget. Only the chooser changes.")
 
-section("01", "Set up the race")
+
+panel = st.container(border=True)
 choices = dataset_choices()
-c1, c2, c3 = st.columns([2, 1, 1])
+c1, c2, c3 = panel.columns([2, 1, 1])
 dataset = c1.selectbox("Dataset", [c[0] for c in choices], format_func=lambda k: dict(choices)[k])
 n_trials = c2.slider("Attempts each", 4, 30, 12)
 with c3:
@@ -47,13 +43,13 @@ with c3:
         model = st.selectbox("Model family", MODEL_NAMES, index=MODEL_NAMES.index("hist_gradient_boosting"))
 
 strategies = st.multiselect(
-    "Who is racing?",
+    "Strategies",
     list(STRATEGY_LABELS),
     default=["random", "optuna", "hybrid"],
     format_func=lambda k: FRIENDLY.get(k, k),
 )
 
-if st.button("Run the comparison", type="primary", disabled=not strategies):
+if st.button("Run", type="primary", disabled=not strategies):
     total = len(strategies) * n_trials
     bar = st.progress(0.0, text="starting...")
     done = {"n": 0}
@@ -61,9 +57,9 @@ if st.button("Run the comparison", type="primary", disabled=not strategies):
     def on_trial(record: dict) -> None:
         done["n"] += 1
         who = FRIENDLY.get(record["strategy"], record["strategy"])
-        bar.progress(done["n"] / total, text=f"attempt {done['n']} of {total} · {who}")
+        bar.progress(done["n"] / total, text=f"{done['n']}/{total} · {who}")
 
-    with st.spinner("Running the race..."):
+    with st.spinner("Running..."):
         st.session_state["comparison"] = compare_strategies(
             strategies=strategies,
             dataset=dataset,
@@ -79,8 +75,6 @@ results = st.session_state.get("comparison")
 if results:
     baseline = results.get("random")
     target = baseline.best_score if baseline and baseline.best_score else None
-
-    section("02", "The verdict")
 
     # Who reached the baseline's final score soonest?
     reached = {
@@ -120,12 +114,9 @@ if results:
         convergence_chart({name: res.score_curve() for name, res in results.items()}),
         use_container_width=True,
     )
-    st.caption(
-        "Each line is the best score found so far. Higher and further left is better: it means a good "
-        "model was found with fewer attempts."
-    )
+    st.caption("Best score so far. Higher and further left is better.")
 
-    section("03", "The numbers")
+    st.markdown("###### All strategies")
     rows = []
     for name, res in results.items():
         rows.append(
@@ -141,10 +132,7 @@ if results:
         )
     frame = pd.DataFrame(rows)
     st.dataframe(frame, use_container_width=True, hide_index=True)
-    st.caption(
-        "*Attempts to match random* is the headline number: how many tries each strategy needed to "
-        "reach random guessing's final best score. Lower is better; blank means it never got there."
-    )
+    st.caption("*Attempts to match random* is the headline number. Lower is better.")
     st.download_button(
         "Download as CSV",
         frame.to_csv(index=False).encode(),
@@ -156,4 +144,4 @@ if results:
         if "falling back" in note or "failing" in note:
             st.warning(f"**{FRIENDLY.get(name, name)}**: {note}")
 else:
-    st.info("Choose who is racing, then press **Run the comparison**.")
+    st.caption("No comparison yet.")

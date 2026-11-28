@@ -16,11 +16,7 @@ page_setup("Predict", "🔮")
 sidebar_status()
 registry = Registry()
 
-hero(
-    "Try the <em>winning</em> model.",
-    "Change the values below and the current champion scores them live. What runs here is the exact "
-    "model that was tested - preprocessing included - not a re-implementation of it.",
-)
+hero("Try the <em>winning</em> model.", "Change the values; the champion scores them live.")
 
 keys = registry.keys()
 if not keys:

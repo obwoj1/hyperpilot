@@ -15,11 +15,7 @@ page_setup("Registry", "🚦")
 store = sidebar_status()
 registry = Registry()
 
-hero(
-    "A model ships only if it <em>earns</em> it.",
-    "A new model replaces the current one only by beating it on data neither has seen, by a real "
-    "margin. Losers are archived rather than deleted, and any promotion can be undone in one click.",
-)
+hero("Ships only if it <em>earns</em> it.", "Beats the champion on unseen data, or it does not go.")
 
 keys = registry.keys()
 if not keys:
