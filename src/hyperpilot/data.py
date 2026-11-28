@@ -34,6 +34,24 @@ DATASETS: dict[str, dict] = {
         "openml_id": 1590,
         "positive_class": ">50K",
     },
+    "kc1": {
+        "label": "KC1 software defects (OpenML 1067, 2.1k rows)",
+        "offline": False,
+        "openml_id": 1067,
+        "positive_class": "true",
+    },
+    "jasmine": {
+        "label": "Jasmine (OpenML 41143, 3k rows, mostly categorical)",
+        "offline": False,
+        "openml_id": 41143,
+        "positive_class": "1",
+    },
+    "madelon": {
+        "label": "Madelon (OpenML 1485, 500 noisy features)",
+        "offline": False,
+        "openml_id": 1485,
+        "positive_class": "2",
+    },
     "credit_g": {
         "label": "German Credit (OpenML 31, 1k rows)",
         "offline": False,

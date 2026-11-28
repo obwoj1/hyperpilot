@@ -62,9 +62,12 @@ def mixed_dataset():
     X_test, y_test = make(n // 2)
     return Dataset(
         name="synthetic_mixed",
-        X_train=X_train, y_train=y_train,
-        X_val=X_val, y_val=y_val,
-        X_test=X_test, y_test=y_test,
+        X_train=X_train,
+        y_train=y_train,
+        X_val=X_val,
+        y_val=y_val,
+        X_test=X_test,
+        y_test=y_test,
         numeric_cols=["x1", "x2"],
         categorical_cols=["colour", "size"],
         positive_label="1",

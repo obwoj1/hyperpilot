@@ -50,6 +50,15 @@ class Settings:
     gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-2.5-flash"))
     gemini_enabled: bool = field(default_factory=lambda: _env_flag("HYPERPILOT_GEMINI_ENABLED", True))
 
+    # --- Claude advisor ----------------------------------------------
+    anthropic_api_key: str | None = field(default_factory=lambda: os.getenv("ANTHROPIC_API_KEY"))
+    anthropic_model: str = field(default_factory=lambda: os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5"))
+    anthropic_effort: str = field(default_factory=lambda: os.getenv("ANTHROPIC_EFFORT", "medium"))
+    anthropic_enabled: bool = field(default_factory=lambda: _env_flag("HYPERPILOT_CLAUDE_ENABLED", True))
+
+    # Which LLM the ``llm`` and ``hybrid`` strategies use.
+    llm_provider: str = field(default_factory=lambda: os.getenv("HYPERPILOT_LLM_PROVIDER", "claude"))
+
     # --- experiment defaults -----------------------------------------
     random_seed: int = field(default_factory=lambda: int(os.getenv("HYPERPILOT_SEED", "472")))
     cv_folds: int = field(default_factory=lambda: int(os.getenv("HYPERPILOT_CV_FOLDS", "3")))
@@ -61,6 +70,15 @@ class Settings:
     @property
     def use_gemini(self) -> bool:
         return bool(self.gemini_api_key) and self.gemini_enabled
+
+    @property
+    def use_claude(self) -> bool:
+        return bool(self.anthropic_api_key) and self.anthropic_enabled
+
+    @property
+    def use_llm(self) -> bool:
+        """True when the configured LLM provider has a usable key."""
+        return self.use_claude if self.llm_provider == "claude" else self.use_gemini
 
 
 def get_settings() -> Settings:

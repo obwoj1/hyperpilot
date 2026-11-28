@@ -36,16 +36,16 @@ src/hyperpilot/
   optimize.py   the study loop
   registry.py   promotion gate + rollback
   cli.py        python -m hyperpilot.cli
-  search/       random · optuna_tpe · gemini · hybrid, + prompts.py
+  search/       random · optuna_tpe · claude · gemini · hybrid, + prompts.py
   store/        mongo.py and local.py behind base.py
 app/            Streamlit UI, Home.py + pages/
-tests/          80 tests, all offline
+tests/          88 tests, all offline
 ```
 
 ## Commands
 
 ```bash
-pytest                                    # 80 tests, no credentials needed
+pytest                                    # 88 tests, no credentials needed
 ruff check . && ruff format --check .     # CI runs exactly this
 streamlit run app/Home.py                 # the UI
 python -m hyperpilot.cli run --help
@@ -58,7 +58,7 @@ python -m hyperpilot.cli compare --dataset adult --strategies random,optuna --tr
   gate, `test` is read once for reporting. Never let the gate touch `test` —
   that is what makes the published number honest.
 - **Never credit the LLM for a random result.** If the Gemini call fails or no
-  key is set, the trial is a random draw labelled `gemini:fallback-random` and
+  key is set, the trial is a random draw labelled `claude:fallback-random` and
   counted in `advisor_stats`. Keep that labelling intact.
 - **Treat model output as hostile.** `spaces.coerce_params()` clips, casts and
   drops. Raw LLM output must never reach an estimator unvalidated.

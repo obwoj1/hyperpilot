@@ -13,5 +13,8 @@ plotly>=5.22
 # Gemini advisor (optional at runtime: no key -> falls back to random search)
 google-genai>=1.0
 
+# Claude advisor (optional at runtime: no key -> falls back to random search)
+anthropic>=1.0
+
 # MongoDB persistence (optional at runtime: no URI -> local JSONL store)
 pymongo>=4.7

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..spaces import Space
 from .base import Advisor, Suggestion
+from .claude_advisor import ClaudeAdvisor
 from .gemini import GeminiAdvisor
 from .hybrid import HybridAdvisor
 from .optuna_tpe import OptunaAdvisor
@@ -13,6 +14,7 @@ STRATEGIES = {
     "random": RandomAdvisor,
     "optuna": OptunaAdvisor,
     "gemini": GeminiAdvisor,
+    "claude": ClaudeAdvisor,
     "hybrid": HybridAdvisor,
 }
 
@@ -20,7 +22,8 @@ STRATEGY_LABELS = {
     "random": "Random search (baseline)",
     "optuna": "Optuna TPE (classical baseline)",
     "gemini": "Gemini advisor (LLM-proposed configs)",
-    "hybrid": "Hybrid: Gemini warm-start, then TPE",
+    "claude": "Claude advisor (LLM-proposed configs)",
+    "hybrid": "Hybrid: LLM warm-start, then TPE",
 }
 
 __all__ = [
@@ -29,6 +32,7 @@ __all__ = [
     "RandomAdvisor",
     "OptunaAdvisor",
     "GeminiAdvisor",
+    "ClaudeAdvisor",
     "HybridAdvisor",
     "STRATEGIES",
     "STRATEGY_LABELS",

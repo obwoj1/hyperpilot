@@ -94,9 +94,12 @@ def load_candidate(name: str, *, seed: int, max_rows: int) -> Dataset:
     # Dataset contract is satisfied.
     return Dataset(
         name=name,
-        X_train=X, y_train=y,
-        X_val=X.head(2), y_val=y[:2],
-        X_test=X.head(2), y_test=y[:2],
+        X_train=X,
+        y_train=y,
+        X_val=X.head(2),
+        y_val=y[:2],
+        X_test=X.head(2),
+        y_test=y[:2],
         numeric_cols=numeric,
         categorical_cols=categorical,
         positive_label=pos,
@@ -147,8 +150,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"skipping unknown dataset {name!r}", file=sys.stderr)
             continue
         try:
-            row = measure(name, model=args.model, trials=args.trials,
-                          folds=args.folds, seed=args.seed, max_rows=args.max_rows)
+            row = measure(
+                name, model=args.model, trials=args.trials, folds=args.folds, seed=args.seed, max_rows=args.max_rows
+            )
             rows.append(row)
             print(json.dumps(row), flush=True)
         except Exception as exc:
