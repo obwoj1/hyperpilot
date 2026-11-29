@@ -57,6 +57,8 @@ class Advisor(ABC):
         )
 
     def safe(self, params: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(params, dict):  # LLM output is untrusted: params may be a list, string, number...
+            return {}
         return coerce_params(self.space, params)
 
     def ranked_history(self, top: int | None = None) -> list[dict[str, Any]]:
