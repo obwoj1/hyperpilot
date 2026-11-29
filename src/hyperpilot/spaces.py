@@ -100,10 +100,19 @@ def coerce_params(space: Space, params: dict[str, Any]) -> dict[str, Any]:
         try:
             if kind == "float":
                 v = float(value)
+                if not math.isfinite(v):
+                    if math.isnan(v):
+                        continue
+                    v = spec["high"] if v > 0 else spec["low"]
                 clean[name] = float(min(max(v, spec["low"]), spec["high"]))
             elif kind == "int":
-                v = int(round(float(value)))
-                clean[name] = int(min(max(v, spec["low"]), spec["high"]))
+                v = float(value)
+                if math.isnan(v):
+                    continue
+                v = min(max(v, spec["low"]), spec["high"])
+                lo, step = int(spec["low"]), int(spec.get("step", 1))
+                v = lo + step * round((v - lo) / step)
+                clean[name] = int(min(v, spec["high"]))
             elif kind == "categorical":
                 choices = spec["choices"]
                 if value in choices:
@@ -112,7 +121,7 @@ def coerce_params(space: Space, params: dict[str, Any]) -> dict[str, Any]:
                     clean[name] = None
                 else:
                     clean[name] = choices[0]
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
     return clean
 
