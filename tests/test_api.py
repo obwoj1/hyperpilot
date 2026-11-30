@@ -140,9 +140,7 @@ def test_predict_unknown_key_returns_404(client: TestClient) -> None:
     assert resp.status_code == 404
 
 
-def test_predict_scoring_error_returns_422(
-    client: TestClient, fake_registry: FakeRegistry
-) -> None:
+def test_predict_scoring_error_returns_422(client: TestClient, fake_registry: FakeRegistry) -> None:
     fake_registry._pipelines["kc1__hist_gradient_boosting"] = FakePipeline([], fail=True)
     payload = {"key": "kc1__hist_gradient_boosting", "rows": [{"bad_col": 1}]}
     resp = client.post("/predict", json=payload)
@@ -160,9 +158,7 @@ def test_predict_invalid_threshold_returns_422(client: TestClient) -> None:
     assert resp.status_code == 422
 
 
-def test_predict_caches_pipeline_until_version_changes(
-    client: TestClient, fake_registry: FakeRegistry
-) -> None:
+def test_predict_caches_pipeline_until_version_changes(client: TestClient, fake_registry: FakeRegistry) -> None:
     payload = {"key": "kc1__hist_gradient_boosting", "rows": [{"f1": 1}]}
 
     assert client.post("/predict", json=payload).status_code == 200
