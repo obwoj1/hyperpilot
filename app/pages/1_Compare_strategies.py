@@ -11,7 +11,7 @@ import pandas as pd
 import streamlit as st
 from _theme import hero, verdict
 
-from _shared import convergence_chart, cost_note, page_setup, sidebar_status
+from _shared import convergence_chart, cost_note, page_setup, sidebar_status, what_happens
 
 from hyperpilot.config import get_settings
 from hyperpilot.data import dataset_choices
@@ -32,6 +32,21 @@ page_setup("Compare strategies", "📊")
 store = sidebar_status()
 
 hero("Which gets there <em>first</em>?", "Same data, same budget. Only the chooser changes.")
+what_happens(
+    "This is the race the whole project exists for. The same search is run "
+    "several times over, once for each way of choosing settings.",
+    "Everything else is held identical on purpose: the same rows of data, cut "
+    "the same way, the same kind of model, the same number of attempts each. "
+    "The only thing that differs is **who picks**. If anything else changed, "
+    "the comparison would prove nothing.",
+    "Read the chart left to right. Each line is one chooser, and it steps up "
+    "whenever that chooser finds something better than it had. A line that "
+    "climbs early is finding good settings sooner, which is the whole point.",
+    "In the table underneath, the column to look at is **how many attempts "
+    "each one needed to catch plain random guessing**. Lower is better. If it "
+    "is blank, that chooser never caught random at all, and that gets reported "
+    "too.",
+)
 
 
 panel = st.container(border=True)

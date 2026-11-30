@@ -23,6 +23,7 @@ from _shared import (
     sidebar_status,
     trial_scatter,
     trials_table,
+    what_happens,
 )
 
 from hyperpilot.config import get_settings
@@ -54,6 +55,21 @@ FRIENDLY = {
 }
 
 hero("Tune models in <em>fewer tries</em>.", "AI-proposed settings, measured against the classics.")
+what_happens(
+    "A model has settings that someone has to choose: how cautious it is, how "
+    "complicated it is allowed to get. Nobody knows the right ones in advance, "
+    "so the normal thing to do is guess, try it, and guess again.",
+    "Press Run and that is what happens here, over and over. Each attempt "
+    "trains a real model on the same data, with a different set of settings. "
+    "Nothing else changes between attempts. Only the settings.",
+    "Every attempt gets a score for how well it tells the two answers apart. "
+    "The **Strategy** box picks who does the guessing: pure chance, a standard "
+    "statistical tool, or an AI that is shown the results so far and asked what "
+    "to try next.",
+    "The question this project is asking is not who ends up with the best "
+    "score. Given enough attempts they all get there. It is **who gets there "
+    "in the fewest attempts**, because every attempt costs real time.",
+)
 
 stats(
     [

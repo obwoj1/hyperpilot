@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 from _theme import hero
 
-from _shared import page_setup, sidebar_status, trial_scatter, trials_table
+from _shared import page_setup, sidebar_status, trial_scatter, trials_table, what_happens
 
 from hyperpilot.models import PRIMARY_METRIC
 
@@ -14,6 +14,16 @@ page_setup("Leaderboard", "🗂️")
 store = sidebar_status()
 
 hero("Every run, <em>kept</em>.", "Each attempt, its settings, and who proposed it.")
+what_happens(
+    "Nothing on the other pages is thrown away. Every run ever started is "
+    "written down here, so a result can be looked at again tomorrow instead of "
+    "vanishing when the page is refreshed.",
+    "Each row is one run. Open one and you get every single attempt inside it: "
+    "the settings that were tried, what it scored, who proposed it, and how "
+    "long it took.",
+    "The reason it is this detailed is that a result nobody can check is not "
+    "worth much. Anyone can come here and see exactly what was run.",
+)
 st.caption(f"Served from the `{store.backend}` experiment store.")
 
 studies = store.list_studies(limit=200)

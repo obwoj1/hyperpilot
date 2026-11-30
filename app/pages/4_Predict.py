@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 from _theme import hero
 
-from _shared import page_setup, sidebar_status
+from _shared import page_setup, sidebar_status, what_happens
 
 from hyperpilot.data import load_dataset
 from hyperpilot.models import PRIMARY_METRIC
@@ -17,6 +17,16 @@ sidebar_status()
 registry = Registry()
 
 hero("Try the <em>winning</em> model.", "Change the values; the champion scores them live.")
+what_happens(
+    "Everything else here is about measuring. This page is the one where you "
+    "actually use the thing: hand the current champion a row and get its "
+    "answer back.",
+    "The rows are filled in for you from data the model has never been shown, "
+    "which is the only fair test. Change any value and press Predict to see "
+    "what moves the answer and what does not.",
+    "What comes back is not a yes or a no. It is how confident the model is, "
+    "which is more honest and more useful than a flat verdict.",
+)
 
 keys = registry.keys()
 if not keys:

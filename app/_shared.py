@@ -383,3 +383,20 @@ def cost_note(
             "slow enough that the page times out. Fewer attempts, fewer folds or a "
             "smaller dataset all help. For a real experiment, run it locally instead."
         )
+
+
+# -- saying what a page is doing, in words ---------------------------------
+def what_happens(*paragraphs: str, label: str = "What is this page doing?") -> None:
+    """A plain-words account of the page, folded away by default.
+
+    Folded rather than printed because the page has to stay calm for someone
+    who already knows. Present rather than left to a README because most
+    people reading this have never tuned a model and will not go looking.
+
+    Written for a reader with no background at all: no term is used before it
+    is explained, and nothing here is a number, because numbers on a quiet
+    page are the thing that makes people stop trusting it.
+    """
+    with st.expander(label):
+        for paragraph in paragraphs:
+            st.markdown(paragraph)

@@ -27,6 +27,7 @@ from _shared import (
     page_setup,
     sidebar_explainer,
     sidebar_status,
+    what_happens,
 )
 
 from hyperpilot.config import get_settings
@@ -60,6 +61,22 @@ store = sidebar_status()
 hero(
     "Bring your <em>own</em> table.",
     "Upload a spreadsheet, pick the column you want predicted, and watch the search happen.",
+)
+what_happens(
+    "Everything the rest of the app does to its own data, this page does to "
+    "yours. Drop in a spreadsheet and watch the whole thing happen to it.",
+    "First it asks **which column is the answer**, because it has no way of "
+    "knowing. A table of customers could be used to predict whether they left, "
+    "or whether they upgraded. Same file, completely different question. Once "
+    "you say which one, every other column automatically becomes a clue it is "
+    "allowed to use.",
+    "It only offers columns with exactly two possible values, because this "
+    "whole app answers yes-or-no questions. Then it trains the same kind of "
+    "model again and again with different settings, and shows you the best one "
+    "it found and how quickly it found it.",
+    "At the end it shows two scores. The first is from the data it was allowed "
+    "to learn on. The second is from rows it had never seen, and that one is "
+    "always lower and always the one to trust.",
 )
 
 

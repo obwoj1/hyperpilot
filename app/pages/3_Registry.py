@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 from _theme import hero
 
-from _shared import page_setup, sidebar_status
+from _shared import page_setup, sidebar_status, what_happens
 
 from hyperpilot.models import PRIMARY_METRIC
 from hyperpilot.registry import Registry
@@ -16,6 +16,18 @@ store = sidebar_status()
 registry = Registry()
 
 hero("Ships only if it <em>earns</em> it.", "Beats the champion on unseen data, or it does not go.")
+what_happens(
+    "Finding a good model is only half of it. Something has to decide which "
+    "one is actually in use, and that is this page. One current champion, per "
+    "dataset.",
+    "A new model only takes the crown if it beats the current one on rows that "
+    "were **not** used to pick it. That distinction is the important bit: a "
+    "model judged on the same rows it was tuned on will always look better "
+    "than it is, the way revising the exact exam paper flatters your mark.",
+    "Every swap is written into a log with a reason, and any older version can "
+    'be put back. So the question "why is this the one we are using" always '
+    "has an answer.",
+)
 
 keys = registry.keys()
 if not keys:
