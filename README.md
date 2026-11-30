@@ -250,7 +250,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-234 tests, no network and no credentials required. They cover search-space
+239 tests, no network and no credentials required. They cover search-space
 sampling and coercion, split integrity, pipeline training, every advisor
 (including Gemini's failure modes via a stubbed client), both store backends,
 end-to-end studies, the promotion gate and rollback, and the CLI.
