@@ -187,6 +187,41 @@ else:
     st.caption("No results yet.")
 
 
+# -- what was specified, against what exists ------------------------------
+# On the page rather than in a document nobody opens. The original proposal
+# named a stack that was not built, and the honest thing is to say so where
+# the work is, with the reasoning, rather than hope it goes unnoticed.
+what_happens(
+    "The proposal this project started from named a particular stack. Some of "
+    "it was built, some of it was built differently, and some of it was "
+    "deliberately not built. Here is all three.",
+    "**Built as asked.** The Gemini API is one of the five ways of choosing "
+    "settings, on exactly the same footing as the others. MongoDB holds every "
+    "run and every attempt. Testing is unit, integration and system level, and "
+    "there is a lot of it.",
+    "**Built, on different infrastructure.** The proposal asked for Google "
+    "Cloud Build with automatic rollback when a model gets worse. The rollback "
+    "is real and you can use it on the Registry page, with a written reason and "
+    "a full history. It runs on GitHub Actions rather than Cloud Build. The "
+    "proposal asked for a React interface with Google Charts; this is Streamlit "
+    "and Plotly, which one person can keep correct while also running the "
+    "experiments.",
+    "**Not built, on purpose.** No Kubernetes, no microservices, no "
+    "role-based access control. Those are answers to problems this project does "
+    "not have: there is one service, one experiment and no private data. "
+    "Building them would have taken the time that produced the actual "
+    "measurement, and a semester project with impressive infrastructure and no "
+    "result is a worse project.",
+    "**And one thing the proposal did not ask for at all**, which turned out to "
+    "matter more than any of it: screening the datasets for whether tuning "
+    "changes anything before running the experiment. On the dataset originally "
+    "chosen, the gap between the best and worst settings was small enough to be "
+    "noise, which means no strategy could have been shown to beat another there. "
+    "That check is the reason there is a result to report.",
+    label="What was asked for, and what was built",
+)
+
+
 # -- the explainer, last, so it can see the run that is on screen ---------
 sidebar_explainer(
     build_context(

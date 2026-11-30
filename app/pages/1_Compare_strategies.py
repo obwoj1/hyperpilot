@@ -11,10 +11,18 @@ import pandas as pd
 import streamlit as st
 from _theme import hero, verdict
 
-from _shared import convergence_chart, cost_note, page_setup, sidebar_status, what_happens
+from _shared import (
+    convergence_chart,
+    cost_note,
+    page_setup,
+    sidebar_explainer,
+    sidebar_status,
+    what_happens,
+)
 
 from hyperpilot.config import get_settings
 from hyperpilot.data import dataset_choices
+from hyperpilot.explain import build_context
 from hyperpilot.models import PRIMARY_METRIC
 from hyperpilot.optimize import compare_strategies
 from hyperpilot.search import STRATEGY_LABELS
@@ -169,3 +177,23 @@ if results:
             st.warning(f"**{FRIENDLY.get(name, name)}**: {note}")
 else:
     st.caption("No comparison yet.")
+
+
+sidebar_explainer(
+    build_context(
+        page="Compare strategies",
+        dataset=dataset,
+        model=model,
+        strategies=", ".join(strategies) if strategies else None,
+        attempts_each=n_trials,
+        results=(
+            ", ".join(
+                f"{n}: best {r.best_score:.4f}, test {r.test_metrics.get(PRIMARY_METRIC, float('nan')):.4f}"
+                for n, r in results.items()
+            )
+            if results
+            else None
+        ),
+    ),
+    key="compare",
+)

@@ -6,9 +6,10 @@ import pandas as pd
 import streamlit as st
 from _theme import hero
 
-from _shared import page_setup, sidebar_status, what_happens
+from _shared import page_setup, sidebar_explainer, sidebar_status, what_happens
 
 from hyperpilot.data import load_dataset
+from hyperpilot.explain import build_context
 from hyperpilot.models import PRIMARY_METRIC
 from hyperpilot.registry import Registry
 
@@ -80,3 +81,6 @@ if st.button("Predict", type="primary"):
             "`probability` is P(positive class). The same model is served over HTTP by "
             "`uvicorn hyperpilot.serve.api:app`."
         )
+
+
+sidebar_explainer(build_context(page="Predict", registry_key=key), key="predict")

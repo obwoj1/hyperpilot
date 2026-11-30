@@ -6,8 +6,9 @@ import pandas as pd
 import streamlit as st
 from _theme import hero
 
-from _shared import page_setup, sidebar_status, what_happens
+from _shared import page_setup, sidebar_explainer, sidebar_status, what_happens
 
+from hyperpilot.explain import build_context
 from hyperpilot.models import PRIMARY_METRIC
 from hyperpilot.registry import Registry
 
@@ -107,3 +108,6 @@ if deployments:
     )
 else:
     st.caption("No deployment decisions recorded yet.")
+
+
+sidebar_explainer(build_context(page="Registry", registry_key=key), key="registry")

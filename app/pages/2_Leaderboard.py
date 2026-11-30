@@ -6,8 +6,16 @@ import pandas as pd
 import streamlit as st
 from _theme import hero
 
-from _shared import page_setup, sidebar_status, trial_scatter, trials_table, what_happens
+from _shared import (
+    page_setup,
+    sidebar_explainer,
+    sidebar_status,
+    trial_scatter,
+    trials_table,
+    what_happens,
+)
 
+from hyperpilot.explain import build_context
 from hyperpilot.models import PRIMARY_METRIC
 
 page_setup("Leaderboard", "🗂️")
@@ -85,3 +93,9 @@ if query:
     st.write(f"{len(hits)} matching trial(s)")
     if hits:
         st.dataframe(trials_table(hits), use_container_width=True, hide_index=True)
+
+
+sidebar_explainer(
+    build_context(page="Leaderboard", store=store.backend, studies_recorded=len(studies)),
+    key="leaderboard",
+)

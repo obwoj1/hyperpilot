@@ -31,3 +31,4 @@ certifi>=2024.2.2
 # families.
 # Rebuilt again 2026-11-30 for the run-cost note.
 # Rebuilt 2026-11-30 for the per-page explanations.
+# Rebuilt 2026-11-30 for the explainer on every page.

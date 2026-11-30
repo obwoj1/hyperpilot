@@ -201,11 +201,31 @@ hr { border-color: var(--hp-border); }
 }
 [data-testid="stHeader"]::after {
   content: "HyperPilot";
-  position: absolute; left: 26px; top: 50%; transform: translateY(-50%);
+  /* Streamlit puts the button that opens the sidebar at the very top left.
+     The wordmark used to sit on top of it, so the Ask-about-this-page panel
+     was there the whole time and effectively unreachable. Start right of it. */
+  position: absolute; left: 62px; top: 50%; transform: translateY(-50%);
   font-weight: 700; font-size: 1.05rem; letter-spacing: -0.02em; color: var(--hp-ink);
   pointer-events: none;
 }
-[data-testid="stTopNav"] { gap: 4px; margin-left: 150px; }
+/* and make that button look like something worth pressing */
+[data-testid="stExpandSidebarButton"],
+[data-testid="stSidebarCollapsedControl"] {
+  z-index: 1000000;
+  border: 1px solid var(--hp-border); border-radius: 9px;
+  background: var(--hp-primary-soft);
+  color: var(--hp-primary) !important;
+  transition: background .16s var(--hp-ease), border-color .16s var(--hp-ease);
+}
+[data-testid="stExpandSidebarButton"]:hover,
+[data-testid="stSidebarCollapsedControl"]:hover {
+  background: var(--hp-primary); border-color: var(--hp-primary);
+}
+[data-testid="stExpandSidebarButton"]:hover svg,
+[data-testid="stExpandSidebarButton"]:hover span,
+[data-testid="stSidebarCollapsedControl"]:hover svg,
+[data-testid="stSidebarCollapsedControl"]:hover span { color: #fff !important; fill: #fff !important; }
+[data-testid="stTopNav"] { gap: 4px; margin-left: 186px; }
 [data-testid="stTopNavLink"] {
   border-radius: 8px; padding: 7px 14px !important; font-weight: 500; font-size: .92rem;
   color: var(--hp-body) !important; position: relative;
