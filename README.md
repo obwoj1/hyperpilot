@@ -36,7 +36,10 @@ team to divide up together.
 
 ![Project Demo Walkthrough](assets/demo.gif)
 
-*(Record `assets/demo.gif` and commit it before the final deadline — recording script in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#recording-the-demo-gif).)*
+*Recorded against the live deployment: a tuning run on the bundled dataset, the
+strategy comparison, the leaderboard reading from MongoDB, the promotion gate,
+live prediction, an uploaded spreadsheet tuned end to end, and the explainer
+panel answering a question about the numbers on screen.*
 
 ---
 
