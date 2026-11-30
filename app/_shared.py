@@ -17,9 +17,14 @@ _SRC = Path(__file__).resolve().parents[1] / "src"
 if _SRC.exists() and str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
+import _secrets  # noqa: E402
 import _theme  # noqa: E402
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
+
+# Streamlit serves a file under pages/ directly when it is reached by its own
+# URL, so main.py cannot be relied on to have run.
+_secrets.bridge()
 
 from hyperpilot.config import get_settings  # noqa: E402
 from hyperpilot.models import PRIMARY_METRIC  # noqa: E402

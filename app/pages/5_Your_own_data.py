@@ -36,6 +36,7 @@ from hyperpilot.data import (
     target_candidates,
 )
 from hyperpilot.explain import build_context
+from hyperpilot.models import PRIMARY_METRIC
 from hyperpilot.optimize import run_study
 from hyperpilot.spaces import MODEL_NAMES, explain_params
 
@@ -302,11 +303,13 @@ if result and result.best_score:
     stats = result.advisor_stats or {}
     fell_back = stats.get("fallback_random", 0)
 
+    # Two numbers and one clause. The earlier version also spelled out the
+    # arithmetic and repeated what had been held constant, which is three
+    # facts competing for the same glance.
     verdict(
         f"{result.best_score:.4f} {METRIC_LABEL}.",
-        f"Started at <b>{first:.4f}</b> on the first attempt and finished at "
-        f"<b>{result.best_score:.4f}</b>, a gain of <b>{gain:+.4f}</b> from changing nothing "
-        "but the settings. Same data, same model, same amount of training."
+        f"The first attempt scored <b>{first:.4f}</b>. The best one scored "
+        f"<b>{result.best_score:.4f}</b>. Nothing changed but the settings."
         if first
         else "The search completed.",
         flat=gain <= 0,
@@ -319,67 +322,66 @@ if result and result.best_score:
             "evidence about the AI."
         )
 
-    # -- what the headline number actually means ----------------------
-    # ROC-AUC is the objective everywhere in this project, and to anyone who
-    # has not met it "0.8439" is a number with no units and no scale. The
-    # ranking phrasing is the one definition that needs no vocabulary.
+    # -- one sentence, then everything else folded away ---------------
+    # The first version of this block put four metrics, two columns and five
+    # settings on screen at once. All of it true, none of it readable: a
+    # reader who does not already know which number matters has to decide,
+    # and deciding is the thing they came here to avoid. So the page shows
+    # one number in words, one honest caveat, and hides the rest behind two
+    # closed expanders for whoever actually wants them.
     other = next((lab for lab in ran_labels if lab != ran_positive), "the other value")
-    st.info(
-        f"**What {result.best_score:.4f} means.** Take one row whose `{ran_target}` is "
-        f"**{ran_positive}** and one whose `{ran_target}` is **{other}**, both at random. "
-        f"**{result.best_score:.1%}** of the time the model gives the **{ran_positive}** row "
-        f"the higher score. A coin flip would be 50%. Perfect would be 100%."
+    st.markdown(
+        f"#### What {result.best_score:.4f} means\n\n"
+        f"Pick one row at random where `{ran_target}` is **{ran_positive}**, and one where it is "
+        f"**{other}**. The model scores the **{ran_positive}** one higher "
+        f"**{result.best_score:.0%} of the time**.\n\n"
+        f"A coin flip would be 50%. Perfect would be 100%."
     )
 
-    st.subheader("The settings it landed on")
-    st.caption(
-        "These are the dials. Nothing about the data or the model changed during the "
-        "search; only these did, and that is where the whole gain came from."
-    )
-    st.dataframe(
-        pd.DataFrame(
-            [
-                {"setting": name, "value": f"{value:.4g}" if isinstance(value, float) else value, "what it does": why}
-                for name, value, why in explain_params(result.best_params)
-            ]
-        ),
-        width="stretch",
-        hide_index=True,
-    )
+    held_back = result.test_metrics.get(PRIMARY_METRIC)
+    if isinstance(held_back, (int, float)):
+        drift = result.best_score - held_back
+        st.markdown(
+            f"#### On rows it had never seen: {held_back:.0%}\n\n"
+            + (
+                "Close to the number above, which is the good case. The search found "
+                "something real rather than something that only suited the rows it was "
+                "scored on."
+                if drift < 0.05
+                else "Lower than the number above. That gap is the search fitting the rows it "
+                "was judged on. The lower number is the honest one."
+            )
+        )
 
-    st.subheader("Scored on data it never saw")
-    pretty = {
-        "roc_auc": METRIC_LABEL,
-        "f1": "F1",
-        "log_loss": "Log loss",
-        "accuracy": "Accuracy",
-    }
-    meaning = {
-        "roc_auc": "How well it ranks. The number the search was aiming at.",
-        "f1": "How it does on the rarer answer specifically.",
-        "log_loss": "How wrong it is when it is wrong. Lower is better here.",
-        "accuracy": "Plain percentage correct. Flattering when one answer is rare.",
-    }
-    rows = [
-        {
-            "metric": pretty.get(k, k),
-            "validation": result.val_metrics.get(k),
-            "test": result.test_metrics.get(k),
-            "what it measures": meaning.get(k, ""),
+    with st.expander("The five dials it turned"):
+        st.caption("Nothing about your data or the model changed during the search. Only these did.")
+        for name, value, why in explain_params(result.best_params):
+            shown = f"{value:.4g}" if isinstance(value, float) else value
+            st.markdown(f"**{name}** = `{shown}`  \n{why}")
+
+    with st.expander("Every number, if you want them"):
+        pretty = {
+            "roc_auc": METRIC_LABEL,
+            "f1": "F1",
+            "log_loss": "Log loss",
+            "accuracy": "Accuracy",
         }
-        for k in sorted(set(result.val_metrics) | set(result.test_metrics))
-        if isinstance(result.val_metrics.get(k), (int, float))
-    ]
-    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
-
-    st.caption(
-        f"**Two columns because the data was cut three ways.** The search only ever saw the "
-        f"training rows. **Validation** is the slice used to pick the winner out of "
-        f"{len(result.trials)} attempts, so it is slightly flattering by construction. "
-        "**Test** was locked away and read exactly once, after everything was decided, so it "
-        "is the number to quote. If test is far below validation, the search found something "
-        "that suited the validation rows rather than something real."
-    )
+        rows = [
+            {
+                "metric": pretty.get(k, k),
+                "picked on": result.val_metrics.get(k),
+                "never seen": result.test_metrics.get(k),
+            }
+            for k in sorted(set(result.val_metrics) | set(result.test_metrics))
+            if isinstance(result.val_metrics.get(k), (int, float))
+        ]
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+        st.caption(
+            "Two columns because the data was cut three ways. The search only saw the "
+            "training rows. **Picked on** is the slice used to choose the winner, so it "
+            "flatters itself. **Never seen** was read once, at the end. That is the "
+            "column to quote."
+        )
 
 
 # -- the explainer, last, so it can see everything the page knows ----------
