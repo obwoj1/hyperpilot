@@ -1,8 +1,13 @@
 # HyperPilot — LLM-Guided Hyperparameter Optimization with a Gated Deployment Step
 
-> Hyperparameter search spends most of its budget on configurations an experienced practitioner would never have tried. HyperPilot puts a language model (Gemini) in the proposal loop — it reads the search space, the dataset shape and the results so far, and suggests the next configuration — then hands over to classical Bayesian optimization (Optuna TPE) once there is enough data to fit a surrogate on. Every proposal is clipped into a declared space and every trial is logged to MongoDB, and the winning model only reaches the serving endpoint if it beats the current champion on a held-out split. The question the project answers with evidence: **does an LLM-guided search reach a good model in fewer trials than random search or TPE alone?**
+> Hyperparameter search spends most of its budget on configurations an experienced practitioner would never have tried. HyperPilot puts a language model (Claude or Gemini) in the proposal loop — it reads the search space, the dataset shape and the results so far, and suggests the next configuration — then hands over to classical Bayesian optimization (Optuna TPE) once there is enough data to fit a surrogate on. Every proposal is clipped into a declared space and every trial is logged to MongoDB, and the winning model only reaches the serving endpoint if it beats the current champion on a held-out split. The question the project answers with evidence: **does an LLM-guided search reach a good model in fewer trials than random search or TPE alone?**
 
-**Course:** COSC 472 · **Status:** scaffold complete, experiments in progress
+**Course:** COSC 472 · **Status:** experiments complete, results written up
+
+> **Presenting this, or catching up?** Everything is in one place:
+> **[`docs/team-brief.md`](docs/team-brief.md)** — what the project is, how it is
+> built, every decision and why, the results including the negative one, and the
+> six presentation sections. Plain English throughout; no background assumed.
 
 ---
 
