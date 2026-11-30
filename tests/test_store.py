@@ -75,3 +75,74 @@ def test_corrupt_lines_do_not_break_reads(tmp_path):
     store.save_trial(_trial(0))
     (tmp_path / "trials.jsonl").open("a").write("{not json\n")
     assert len(store.list_trials()) == 1
+
+
+def test_a_refused_cluster_is_recorded_not_just_swallowed(monkeypatch, tmp_path):
+    """ "local" has two causes with opposite fixes. The UI has to tell them apart."""
+    from dataclasses import replace
+
+    from hyperpilot import store as store_mod
+    from hyperpilot.config import Settings
+
+    settings = replace(
+        Settings(),
+        mongodb_uri="mongodb+srv://nobody:nothing@nowhere.example/",
+        local_store_dir=tmp_path,
+    )
+
+    class _Boom:
+        def __init__(self, *a, **k):
+            raise ConnectionError("connection refused")
+
+    monkeypatch.setitem(
+        __import__("sys").modules,
+        "hyperpilot.store.mongo",
+        type("m", (), {"MongoStore": _Boom}),
+    )
+
+    got = store_mod.get_store(settings)
+    assert got.backend == "local"
+    assert "connection refused" in (store_mod.last_mongo_error() or "")
+
+
+def test_a_successful_connection_clears_the_recorded_error(monkeypatch, tmp_path):
+    from dataclasses import replace
+
+    from hyperpilot import store as store_mod
+    from hyperpilot.config import Settings
+
+    store_mod._LAST_MONGO_ERROR = "stale failure from earlier"
+
+    settings = replace(Settings(), mongodb_uri="mongodb://fake/", local_store_dir=tmp_path)
+
+    class _Fine:
+        backend = "mongodb"
+
+        def __init__(self, *a, **k):
+            pass
+
+        def ping(self):
+            return None
+
+    monkeypatch.setitem(
+        __import__("sys").modules,
+        "hyperpilot.store.mongo",
+        type("m", (), {"MongoStore": _Fine}),
+    )
+
+    assert store_mod.get_store(settings).backend == "mongodb"
+    assert store_mod.last_mongo_error() is None
+
+
+def test_no_uri_records_no_error_at_all(monkeypatch, tmp_path):
+    """Not configured is not a failure, and must not be reported as one."""
+    from dataclasses import replace
+
+    from hyperpilot import store as store_mod
+    from hyperpilot.config import Settings
+
+    store_mod._LAST_MONGO_ERROR = None
+    settings = replace(Settings(), mongodb_uri=None, local_store_dir=tmp_path)
+
+    assert store_mod.get_store(settings).backend == "local"
+    assert store_mod.last_mongo_error() is None

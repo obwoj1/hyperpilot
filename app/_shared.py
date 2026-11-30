@@ -28,7 +28,7 @@ _secrets.bridge()
 
 from hyperpilot.config import get_settings  # noqa: E402
 from hyperpilot.models import PRIMARY_METRIC  # noqa: E402
-from hyperpilot.store import get_store  # noqa: E402
+from hyperpilot.store import get_store, last_mongo_error  # noqa: E402
 
 # -- design tokens ---------------------------------------------------------
 SURFACE = "#ffffff"
@@ -61,10 +61,18 @@ def sidebar_status() -> Any:
     store = get_store(settings)
     with st.sidebar:
         st.caption("Backends")
-        st.write(
-            f"**Experiment store:** `{store.backend}`"
-            + ("" if store.backend == "mongodb" else "  \n_(set `MONGODB_URI` for Atlas)_")
-        )
+        st.write(f"**Experiment store:** `{store.backend}`")
+        if store.backend != "mongodb":
+            # "local" has two very different causes with opposite fixes, and
+            # the old copy assumed the first one: no URI (configure it), or a
+            # URI that was refused (fix the cluster, usually its IP allowlist).
+            reason = last_mongo_error()
+            if not settings.mongodb_uri:
+                st.caption("No `MONGODB_URI` set, so results are kept in a local file.")
+            elif reason:
+                st.caption(f"`MONGODB_URI` is set but the cluster refused the connection: {reason}")
+            else:
+                st.caption("`MONGODB_URI` is set but Mongo is switched off.")
         default = settings.llm_provider
         if settings.use_claude:
             st.write(f"**Claude advisor:** live (`{settings.anthropic_model}`)")
