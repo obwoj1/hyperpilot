@@ -10,10 +10,10 @@ import pytest
 fastapi = pytest.importorskip("fastapi")
 pytest.importorskip("httpx")
 
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient  # noqa: E402
 
-from hyperpilot.models import PRIMARY_METRIC
-from hyperpilot.serve import api
+from hyperpilot.models import PRIMARY_METRIC  # noqa: E402
+from hyperpilot.serve import api  # noqa: E402
 
 
 class FakePipeline:
