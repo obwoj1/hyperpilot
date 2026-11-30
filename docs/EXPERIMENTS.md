@@ -69,7 +69,7 @@ is built so that a negative result is believable.
 
 Things that would weaken any claim, and should be stated as limitations:
 
-* Three model families, hand-written bounds. The advisor cannot propose a
+* Six model families, hand-written bounds. The advisor cannot propose a
   parameter that is not declared.
 * Wall-clock time hides API latency and cost; a Gemini call is not free.
 * One LLM, one temperature, one prompt. No ablation across model sizes.
@@ -173,7 +173,9 @@ model on real hardware — and a loss when a trial is cheap, as it is here.
 * More seeds. Ten would make the means trustworthy; three shows the shape.
 * A second dataset — `jasmine` for the categorical path, or a larger one if the
   course expects more rows than kc1's 2,109.
-* A second model family, so the result is not boosting-specific.
+* A re-run on a non-boosting family. Extra Trees, an MLP and an SVM are now
+  in `SEARCH_SPACES` and verified end to end against the Claude advisor, so
+  this needs compute rather than code.
 * The Claude arm, which is implemented and tested but has never had a key.
 
 ## Screening larger datasets (2026-11-28)

@@ -124,7 +124,7 @@ test score an honest estimate instead of a number the search already optimized f
 
 ## 🧠 Model Architecture & Training
 
-* **Algorithm:** Three tunable model families — Histogram Gradient Boosting (primary), Random Forest, and L2 Logistic Regression — each wrapped in a full preprocessing pipeline (median/most-frequent imputation, standard scaling, one-hot encoding of categoricals).
+* **Algorithm:** Six tunable model families, each wrapped in the same preprocessing pipeline (median/most-frequent imputation, standard scaling, one-hot encoding of categoricals): Histogram Gradient Boosting (primary), Random Forest, Extra Trees, an MLP, an RBF/polynomial SVM, and L2 Logistic Regression. The published comparison runs on boosting; the other five exist so a result can be checked against a different inductive bias rather than assumed to generalise.
 * **Frameworks Used:** scikit-learn (models, CV, metrics) · Optuna (TPE sampler) · Claude via the `anthropic` SDK and Google Gemini via `google-genai` (proposal generation) · MongoDB (experiment metadata) · Streamlit + Plotly (interface) · FastAPI (serving endpoint)
 * **Training Process:** Each *trial* is one configuration scored by 3-fold stratified cross-validated ROC-AUC on the training split. A *study* is N trials under one strategy. The five strategies share one search-space definition, one objective function and one data split, so the only variable is which configurations get proposed:
 
@@ -250,7 +250,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-195 tests, no network and no credentials required. They cover search-space
+230 tests, no network and no credentials required. They cover search-space
 sampling and coercion, split integrity, pipeline training, every advisor
 (including Gemini's failure modes via a stubbed client), both store backends,
 end-to-end studies, the promotion gate and rollback, and the CLI.

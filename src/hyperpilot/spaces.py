@@ -42,6 +42,35 @@ SEARCH_SPACES: dict[str, Space] = {
         "min_samples_leaf": {"type": "int", "low": 5, "high": 60},
         "l2_regularization": {"type": "float", "low": 1e-6, "high": 10.0, "log": True},
     },
+    # -- added so a result is not an artefact of one model family --------
+    # Three boosting-and-trees families all share an inductive bias. If the
+    # LLM's advantage only shows up there it is a fact about boosting, not
+    # about hyperparameter search, so the catalogue now spans bagging, a
+    # neural net and a kernel method as well.
+    "extra_trees": {
+        "n_estimators": {"type": "int", "low": 100, "high": 700, "step": 50},
+        "max_depth": {"type": "int", "low": 2, "high": 24},
+        "min_samples_leaf": {"type": "int", "low": 1, "high": 20},
+        "max_features": {"type": "categorical", "choices": ["sqrt", "log2", None]},
+        "class_weight": {"type": "categorical", "choices": [None, "balanced"]},
+    },
+    "mlp": {
+        # One hidden layer, width tuned. Depth is left out on purpose: two
+        # interacting structural knobs on datasets this size mostly measures
+        # how long you are willing to wait.
+        # step 4 so the library default width of 100 is reachable; see
+        # tests/test_space_defaults.py for why that matters.
+        "hidden_layer_size": {"type": "int", "low": 16, "high": 256, "step": 4},
+        "alpha": {"type": "float", "low": 1e-6, "high": 1e-1, "log": True},
+        "learning_rate_init": {"type": "float", "low": 1e-4, "high": 1e-1, "log": True},
+        "activation": {"type": "categorical", "choices": ["relu", "tanh"]},
+    },
+    "svm": {
+        "C": {"type": "float", "low": 1e-2, "high": 1e2, "log": True},
+        "gamma": {"type": "float", "low": 1e-4, "high": 1e0, "log": True},
+        "kernel": {"type": "categorical", "choices": ["rbf", "poly"]},
+        "class_weight": {"type": "categorical", "choices": [None, "balanced"]},
+    },
 }
 
 MODEL_NAMES = list(SEARCH_SPACES)
@@ -181,13 +210,29 @@ PARAM_MEANINGS: dict[str, str] = {
     "l2_regularization": (
         "How hard the model is pushed back toward simpler answers. Higher trades a little accuracy for steadiness."
     ),
-    # random_forest
+    # random_forest and extra_trees
     "n_estimators": "How many separate trees vote. More votes steady the answer and cost more time.",
     "max_depth": "How many questions deep any one tree may go.",
     "max_features": (
         "How much of the data each split may look at. Less makes the trees disagree more, "
         "which is what makes the vote worth taking."
     ),
+    # mlp
+    "hidden_layer_size": (
+        "How many units the hidden layer has. More gives it room to represent "
+        "something complicated, and room to memorise."
+    ),
+    "alpha": ("How hard the network is pushed toward smaller weights. Higher is a simpler, steadier model."),
+    "learning_rate_init": (
+        "How big a step it takes while learning. Too small and it never arrives, too large and it never settles."
+    ),
+    "activation": "The shape of the curve each unit applies. Changes what it can represent.",
+    # svm
+    "gamma": (
+        "How far the influence of a single training row reaches. Low is broad and "
+        "smooth, high lets each row carve out its own pocket."
+    ),
+    "kernel": "The shape of boundary it is allowed to draw between the two answers.",
     # logistic_regression
     "C": "How much the model is allowed to trust the training data. Lower keeps it cautious.",
     "solver": "The numerical method used to fit it. Affects speed, not what it learns.",

@@ -71,9 +71,44 @@ def build_estimator(model_name: str, params: dict[str, Any], *, seed: int = 472)
 
         return RandomForestClassifier(random_state=seed, n_jobs=-1, **params)
 
-    from sklearn.ensemble import HistGradientBoostingClassifier
+    if model_name == "extra_trees":
+        from sklearn.ensemble import ExtraTreesClassifier
 
-    return HistGradientBoostingClassifier(random_state=seed, **params)
+        return ExtraTreesClassifier(random_state=seed, n_jobs=-1, **params)
+
+    if model_name == "mlp":
+        from sklearn.neural_network import MLPClassifier
+
+        # The space tunes one width, not a tuple: a structure of arbitrary
+        # depth is not something a search space of plain scalars can express,
+        # and not something an advisor could reason about from the prompt.
+        width = int(params.pop("hidden_layer_size", 64))
+        return MLPClassifier(
+            hidden_layer_sizes=(width,),
+            max_iter=400,
+            early_stopping=True,
+            n_iter_no_change=12,
+            random_state=seed,
+            **params,
+        )
+
+    if model_name == "svm":
+        from sklearn.svm import SVC
+
+        # probability=True is required: the objective is ROC-AUC, which needs
+        # scores rather than labels. It fits an internal calibration, so this
+        # is the slowest family in the catalogue by some margin.
+        return SVC(probability=True, cache_size=500, random_state=seed, **params)
+
+    if model_name == "hist_gradient_boosting":
+        from sklearn.ensemble import HistGradientBoostingClassifier
+
+        return HistGradientBoostingClassifier(random_state=seed, **params)
+
+    # Reachable only if SEARCH_SPACES gains a family and this function does
+    # not. It used to fall through to boosting, so a new family would have
+    # been silently trained as the wrong model and reported as the right one.
+    raise NotImplementedError(f"{model_name!r} is in SEARCH_SPACES but has no branch in build_estimator")
 
 
 def build_pipeline(dataset: Dataset, model_name: str, params: dict[str, Any], *, seed: int = 472):

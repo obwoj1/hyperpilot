@@ -40,13 +40,13 @@ src/hyperpilot/
   search/       random · optuna_tpe · claude · gemini · hybrid, + prompts.py
   store/        mongo.py and local.py behind base.py
 app/            Streamlit UI, Home.py + pages/
-tests/          195 tests, all offline
+tests/          230 tests, all offline
 ```
 
 ## Commands
 
 ```bash
-pytest                                    # 195 tests, no credentials needed
+pytest                                    # 230 tests, no credentials needed
 ruff check . && ruff format --check .     # CI runs exactly this
 streamlit run app/main.py                 # the UI
 python -m hyperpilot.cli run --help
@@ -100,7 +100,9 @@ python -m hyperpilot.cli compare --dataset adult --strategies random,optuna --tr
 
 ## Open questions
 
-- Whether to add a second model family so results are not boosting-specific.
+- Whether the kc1 reliability effect survives on a non-boosting family.
+  The catalogue now spans six (boosting, two tree ensembles, an MLP, an
+  SVM, logistic regression), so this is a run to do, not a thing to build.
 
 ## Don't
 
