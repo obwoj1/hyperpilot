@@ -35,12 +35,19 @@ def _extract_json(text: str) -> dict[str, Any]:
         text = re.sub(r"^```[a-zA-Z]*\n?", "", text)
         text = re.sub(r"\n?```$", "", text).strip()
     try:
-        return json.loads(text)
+        parsed = json.loads(text)
     except json.JSONDecodeError:
         match = _JSON_BLOCK.search(text)
         if not match:
             raise
-        return json.loads(match.group(0))
+        parsed = json.loads(match.group(0))
+    # Valid JSON is not the same as the right shape: a bare list of proposals is
+    # accepted, anything else that is not an object is treated as a failed call.
+    if isinstance(parsed, list):
+        parsed = {"proposals": parsed}
+    if not isinstance(parsed, dict):
+        raise ValueError(f"expected a JSON object, got {type(parsed).__name__}")
+    return parsed
 
 
 def _signature(params: dict[str, Any]) -> str:
