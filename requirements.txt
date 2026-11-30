@@ -16,5 +16,9 @@ google-genai>=1.0
 # Claude advisor (optional at runtime: no key -> falls back to random search)
 anthropic>=1.0
 
-# MongoDB persistence (optional at runtime: no URI -> local JSONL store)
+# MongoDB persistence (optional at runtime: no URI -> local JSONL store).
+# certifi is explicit, not transitive: Atlas is TLS-only and pymongo
+# validates against the system trust store, which several Python builds
+# ship without. Missing roots means every connection silently degrades.
 pymongo>=4.7
+certifi>=2024.2.2

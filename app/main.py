@@ -19,6 +19,14 @@ _APP = Path(__file__).resolve().parent
 if str(_APP) not in sys.path:
     sys.path.insert(0, str(_APP))
 
+# Make `src/` importable here, in the entry point, rather than as a side
+# effect of importing _shared. A page that imports hyperpilot before _shared
+# would otherwise fail, and only when the package is not pip-installed, which
+# is exactly the deployed case and never the local one.
+_SRC = _APP.parent / "src"
+if _SRC.exists() and str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
 # Streamlit Community Cloud keeps secrets in st.secrets. hyperpilot.config
 # reads plain environment variables so the package stays usable from the CLI,
 # so copy anything set in secrets across before the config is first read.
