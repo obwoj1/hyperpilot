@@ -22,3 +22,10 @@ anthropic>=1.0
 # ship without. Missing roots means every connection silently degrades.
 pymongo>=4.7
 certifi>=2024.2.2
+
+# Streamlit Cloud reruns the page scripts on a push but keeps already-imported
+# library modules in sys.modules, so new app code can run against the previous
+# src/. Touching this file invalidates the environment and forces a real
+# rebuild. If the deployed app is missing something that is on main, that is
+# the cause, and this is the lever. Rebuilt 2026-11-30 for the six model
+# families.
