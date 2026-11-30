@@ -164,7 +164,13 @@ class Registry:
         champion_score = None if champ is None else champ.get("val_metrics", {}).get(PRIMARY_METRIC)
         margin = self.settings.promotion_margin
 
-        version = f"v{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}"
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        version, n = f"v{stamp}", 1
+        # Two submissions inside one second must not share a version: the second
+        # would overwrite the first one's artifact, including a live champion's.
+        while (self._dir(key) / "versions" / f"{version}.joblib").exists():
+            n += 1
+            version = f"v{stamp}-{n}"
         meta = {
             "key": key,
             "version": version,

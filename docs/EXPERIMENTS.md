@@ -363,3 +363,28 @@ testable. A second model family would show the result is not specific to
 gradient boosting. A dataset where one trial takes minutes rather than seconds
 would test claim 4 where it actually matters. None of these fit in the time
 remaining, and listing them is more useful than pretending they were done.
+
+
+## Known limitation: early stopping in the boosting model
+
+scikit-learn's `HistGradientBoostingClassifier` enables early stopping automatically when the
+training set has more than 10,000 rows (`early_stopping="auto"`). When it is on, `max_iter` is
+only a ceiling: the model stops once the internal validation score stops improving.
+
+`python scripts/check_early_stopping.py` shows it on synthetic data: with 29,000 rows,
+`max_iter=100` and `max_iter=600` both build 60 trees, while with 5,000 rows they build 100
+and 600.
+
+What this means for our results:
+
+* kc1 (2,109 rows) is below the threshold, so early stopping is off and `max_iter` behaves as
+  declared.
+* electricity (45,312 rows, about 27,000 in the 60% training split) is above it, so early
+  stopping is on and part of the `max_iter` range has little effect.
+* All four strategies share one objective, so the comparison between strategies is still fair.
+  The difference matters when comparing the two datasets, or when explaining why `max_iter`
+  barely moves the score on electricity.
+
+Not changed in this PR. Setting `early_stopping` explicitly in `build_estimator` would make the
+datasets consistent, but it would change the numbers, so it should be decided before the final
+runs, not during them.
