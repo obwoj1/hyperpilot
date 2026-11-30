@@ -18,13 +18,34 @@ from .base import DEPLOYMENTS, STUDIES, TRIALS, ExperimentStore
 _PROJECTION = {"_id": False}
 
 
+def _tls_options(uri: str) -> dict[str, Any]:
+    """Point pymongo at certifi's root certificates for Atlas connections.
+
+    Atlas is TLS-only, and pymongo validates its certificate against the
+    operating system's trust store. Python.org macOS builds ship without one,
+    so a correct URI fails with ``CERTIFICATE_VERIFY_FAILED`` and the whole
+    Mongo backend silently degrades to the local store. certifi is already an
+    install of ``requests``; if it is somehow absent we return no options and
+    let pymongo use the system store, which is right everywhere else.
+    """
+    if not uri.startswith(("mongodb+srv://", "mongodb://")):
+        return {}
+    if uri.startswith("mongodb://") and "tls=true" not in uri.lower() and "ssl=true" not in uri.lower():
+        return {}
+    try:
+        import certifi
+    except ImportError:
+        return {}
+    return {"tlsCAFile": certifi.where()}
+
+
 class MongoStore(ExperimentStore):
     backend = "mongodb"
 
     def __init__(self, uri: str, database: str = "hyperpilot") -> None:
         from pymongo import MongoClient
 
-        self.client: Any = MongoClient(uri, serverSelectionTimeoutMS=5000, appname="hyperpilot")
+        self.client: Any = MongoClient(uri, serverSelectionTimeoutMS=5000, appname="hyperpilot", **_tls_options(uri))
         self.db = self.client[database]
         self._ensure_indexes()
 
