@@ -74,6 +74,75 @@ def sidebar_status() -> Any:
     return store
 
 
+# ---------------------------------------------------------------- explainer
+#: One explainer per session. Building it is cheap, but a new client on every
+#: rerun would also mean a new connection pool on every keystroke.
+@st.cache_resource
+def _explainer():
+    from hyperpilot.explain import Explainer
+
+    return Explainer()
+
+
+def sidebar_explainer(context: str = "", *, key: str = "default") -> None:
+    """A short Q&A panel in the sidebar, for readers with no background.
+
+    Deliberately a sidebar and not a page. The questions it answers ("what is
+    ROC-AUC", "what does this setting do") are asked *while* looking at a
+    chart, and a reader who has to leave the chart to ask has already lost
+    the thread.
+
+    ``context`` is the page's current real numbers. Everything the panel says
+    is grounded in it, and the system prompt forbids inventing a result that
+    is not there, because a confident wrong number beside a real chart is
+    worse than no panel at all.
+    """
+    from hyperpilot.explain import SUGGESTED_QUESTIONS
+
+    explainer = _explainer()
+    store_key = f"explain_log_{key}"
+    log: list[dict[str, str]] = st.session_state.setdefault(store_key, [])
+
+    with st.sidebar:
+        st.divider()
+        st.caption("Ask about this page")
+
+        if not explainer.available:
+            st.caption("Needs `ANTHROPIC_API_KEY`. Everything else on the page still works.")
+            return
+
+        pending = st.session_state.pop(f"explain_pending_{key}", None)
+
+        with st.expander("Suggested questions", expanded=not log):
+            for i, question in enumerate(SUGGESTED_QUESTIONS):
+                if st.button(question, key=f"sq_{key}_{i}", width="stretch"):
+                    pending = question
+
+        typed = st.chat_input("Ask anything", key=f"chat_{key}")
+        if typed:
+            pending = typed
+
+        if pending:
+            log.append({"role": "user", "content": pending})
+            try:
+                answer = explainer.ask(pending, context=context, history=log[:-1][-6:])
+            except Exception as exc:  # degrade, never crash the page
+                answer = f"Could not reach the explainer. {type(exc).__name__}: {exc}"
+            log.append({"role": "assistant", "content": answer})
+            st.session_state[store_key] = log
+            st.rerun()
+
+        # Newest exchange first: in a narrow column the latest answer should
+        # not be below a scroll of history.
+        for turn in reversed(log[-8:]):
+            with st.chat_message(turn["role"]):
+                st.markdown(turn["content"])
+
+        if log and st.button("Clear", key=f"clear_{key}", width="stretch"):
+            st.session_state[store_key] = []
+            st.rerun()
+
+
 def _base_layout(fig, *, height: int = 420, y_title: str = "", x_title: str = ""):
     """Recessive axes and grid, one y-axis, legend above the plot."""
     fig.update_layout(

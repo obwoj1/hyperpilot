@@ -15,10 +15,18 @@ import pandas as pd
 import streamlit as st
 from _theme import hero, stats
 
-from _shared import convergence_chart, page_setup, sidebar_status, trial_scatter, trials_table
+from _shared import (
+    convergence_chart,
+    page_setup,
+    sidebar_explainer,
+    sidebar_status,
+    trial_scatter,
+    trials_table,
+)
 
 from hyperpilot.config import get_settings
 from hyperpilot.data import dataset_choices
+from hyperpilot.explain import build_context
 from hyperpilot.models import PRIMARY_METRIC
 from hyperpilot.optimize import run_study
 from hyperpilot.registry import Registry
@@ -159,3 +167,19 @@ if result is not None:
             (st.success if decision.promoted else st.warning)(f"**{decision.action}** - {decision.reason}")
 else:
     st.caption("No results yet.")
+
+
+# -- the explainer, last, so it can see the run that is on screen ---------
+sidebar_explainer(
+    build_context(
+        page="Run a study (one strategy on a built-in dataset)",
+        dataset=result.dataset if result else dataset,
+        model_family=result.model if result else None,
+        who_picked_the_settings=result.strategy if result else strategy,
+        attempts=len(result.trials) if result else n_trials,
+        best_validation_score=f"{result.best_score:.4f}" if result and result.best_score else None,
+        winning_settings=result.best_params if result else None,
+        advisor_stats=result.advisor_stats if result else None,
+    ),
+    key="home",
+)

@@ -35,17 +35,18 @@ src/hyperpilot/
   models.py     pipelines, metrics, the CV objective
   optimize.py   the study loop
   registry.py   promotion gate + rollback
+  explain.py    Claude-backed explainer panel (Sonnet; never touches a trial)
   cli.py        python -m hyperpilot.cli
   search/       random · optuna_tpe · claude · gemini · hybrid, + prompts.py
   store/        mongo.py and local.py behind base.py
 app/            Streamlit UI, Home.py + pages/
-tests/          155 tests, all offline
+tests/          192 tests, all offline
 ```
 
 ## Commands
 
 ```bash
-pytest                                    # 155 tests, no credentials needed
+pytest                                    # 192 tests, no credentials needed
 ruff check . && ruff format --check .     # CI runs exactly this
 streamlit run app/main.py                 # the UI
 python -m hyperpilot.cli run --help

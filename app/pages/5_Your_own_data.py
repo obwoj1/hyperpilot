@@ -17,7 +17,16 @@ import pandas as pd
 import streamlit as st
 from _theme import hero, verdict
 
-from _shared import SERIES_1, STRATEGY_COLORS, SURFACE, TEXT_MUTED, TEXT_SECONDARY, page_setup, sidebar_status
+from _shared import (
+    SERIES_1,
+    STRATEGY_COLORS,
+    SURFACE,
+    TEXT_MUTED,
+    TEXT_SECONDARY,
+    page_setup,
+    sidebar_explainer,
+    sidebar_status,
+)
 
 from hyperpilot.data import (
     MIN_UPLOAD_ROWS,
@@ -26,6 +35,7 @@ from hyperpilot.data import (
     sample_frame,
     target_candidates,
 )
+from hyperpilot.explain import build_context
 from hyperpilot.optimize import run_study
 from hyperpilot.spaces import MODEL_NAMES, explain_params
 
@@ -82,6 +92,9 @@ if uploaded is None and not st.session_state.get("use_sample"):
     if b.button("Or just load the sample", width="stretch"):
         st.session_state["use_sample"] = True
         st.rerun()
+    # Somebody who has not uploaded anything yet still has questions, and
+    # "what is this page for" is the most common one.
+    sidebar_explainer(build_context(page="Your own data", state="no file chosen yet"), key="upload")
     st.stop()
 
 if uploaded is not None:
@@ -367,3 +380,27 @@ if result and result.best_score:
         "is the number to quote. If test is far below validation, the search found something "
         "that suited the validation rows rather than something real."
     )
+
+
+# -- the explainer, last, so it can see everything the page knows ----------
+_raw_test_auc = result.test_metrics.get("roc_auc") if result else None
+_test_auc = f"{_raw_test_auc:.4f}" if isinstance(_raw_test_auc, (int, float)) else None
+sidebar_explainer(
+    build_context(
+        page="Your own data (an uploaded table)",
+        file=source_name,
+        rows=len(df),
+        columns=df.shape[1],
+        answer_column=ran_target,
+        counts_as_yes=ran_positive,
+        dropped_columns="; ".join(report["warnings"]) or None,
+        model_family=model if go_button or result else None,
+        who_picked_the_settings=result.strategy if result else None,
+        attempts=len(result.trials) if result else None,
+        best_validation_roc_auc=f"{result.best_score:.4f}" if result and result.best_score else None,
+        test_roc_auc=_test_auc,
+        winning_settings=result.best_params if result else None,
+        attempts_that_fell_back_to_random=(result.advisor_stats or {}).get("fallback_random") if result else None,
+    ),
+    key="upload",
+)
