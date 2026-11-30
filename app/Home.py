@@ -17,6 +17,7 @@ from _theme import hero, stats
 
 from _shared import convergence_chart, page_setup, sidebar_status, trial_scatter, trials_table
 
+from hyperpilot.config import get_settings
 from hyperpilot.data import dataset_choices
 from hyperpilot.models import PRIMARY_METRIC
 from hyperpilot.optimize import run_study
@@ -26,14 +27,21 @@ from hyperpilot.spaces import MODEL_NAMES, describe_space, get_space
 
 page_setup("Run a study")
 store = sidebar_status()
+settings = get_settings()
 
 #: Plain names for the strategies. Keys are the real ids; only wording changes.
+#:
+#: The hybrid label follows the configured provider rather than naming one.
+#: It read "Gemini, then TPE" after the default moved to Claude, so the page
+#: was telling visitors which model had proposed a configuration and getting
+#: it wrong. Naming the wrong model is the same failure as crediting the LLM
+#: for a random draw.
 FRIENDLY = {
     "random": "Random",
     "optuna": "Statistical (TPE)",
     "gemini": "Gemini",
     "claude": "Claude",
-    "hybrid": "Gemini, then TPE",
+    "hybrid": f"{settings.llm_provider.capitalize()}, then TPE",
 }
 
 hero("Tune models in <em>fewer tries</em>.", "AI-proposed settings, measured against the classics.")
@@ -55,7 +63,7 @@ with st.container(border=True):
     strategy = c2.selectbox(
         "Strategy",
         list(STRATEGY_LABELS),
-        index=list(STRATEGY_LABELS).index("hybrid"),
+        index=list(STRATEGY_LABELS).index(settings.llm_provider),
         format_func=lambda k: FRIENDLY.get(k, k),
     )
     n_trials = c3.number_input("Attempts", min_value=4, max_value=40, value=12, step=1)
