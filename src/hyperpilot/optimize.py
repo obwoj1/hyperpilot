@@ -18,7 +18,7 @@ from typing import Any
 
 from . import __version__
 from .config import Settings, get_settings
-from .data import Dataset, load_dataset
+from .data import DEFAULT_MAX_ROWS, Dataset, load_dataset
 from .models import PRIMARY_METRIC, build_pipeline, cross_validate_params, evaluate_on
 from .search import STRATEGY_LABELS, build_advisor
 from .spaces import get_space
@@ -99,7 +99,7 @@ def run_study(
     settings: Settings | None = None,
     tags: list[str] | None = None,
     notes: str = "",
-    max_rows: int | None = 12000,
+    max_rows: int | None = DEFAULT_MAX_ROWS,
     progress: ProgressFn | None = None,
     advisor_kwargs: dict[str, Any] | None = None,
 ) -> StudyResult:
@@ -218,7 +218,7 @@ def compare_strategies(
     n_trials: int = 15,
     seed: int | None = None,
     store: ExperimentStore | None = None,
-    max_rows: int | None = 12000,
+    max_rows: int | None = DEFAULT_MAX_ROWS,
     progress: ProgressFn | None = None,
 ) -> dict[str, StudyResult]:
     """Run the same budget under several strategies on one shared data split.

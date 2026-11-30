@@ -172,3 +172,44 @@ def test_sample_frame_trains_into_a_usable_dataset():
     assert "contract" in ds.X_train.columns
     assert set(pd.unique(ds.y_train)) <= {0, 1}
     assert len(ds.X_train) + len(ds.X_val) + len(ds.X_test) == 300
+
+
+def test_every_catalogue_entry_declares_its_size():
+    """The UI warns before an expensive run, and it needs a number to warn on."""
+    from hyperpilot.data import DATASETS, dataset_rows
+
+    for name in DATASETS:
+        rows = dataset_rows(name)
+        assert isinstance(rows, int) and rows > 0, name
+
+
+def test_declared_size_matches_the_label_shown_to_the_user():
+    """A label saying 48k beside a stored 480 would be worse than no number."""
+    import re
+
+    from hyperpilot.data import DATASETS, dataset_rows
+
+    for name, spec in DATASETS.items():
+        match = re.search(r"([\d.]+)\s*k\s+rows", spec["label"])
+        if not match:
+            continue
+        claimed = float(match.group(1)) * 1000
+        assert abs(dataset_rows(name) - claimed) / claimed < 0.2, name
+
+
+def test_an_unknown_dataset_has_no_size_rather_than_raising():
+    """An uploaded file is not in the catalogue; the caller must not crash."""
+    from hyperpilot.data import dataset_rows
+
+    assert dataset_rows("not-a-dataset") is None
+
+
+def test_the_row_cap_is_a_named_constant_the_ui_can_quote():
+    """The page tells the user what it will actually train on. Same number."""
+    import inspect
+
+    from hyperpilot.data import DEFAULT_MAX_ROWS
+    from hyperpilot.optimize import run_study
+
+    assert DEFAULT_MAX_ROWS > 0
+    assert inspect.signature(run_study).parameters["max_rows"].default == DEFAULT_MAX_ROWS

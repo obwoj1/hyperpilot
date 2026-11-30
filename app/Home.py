@@ -17,6 +17,7 @@ from _theme import hero, stats
 
 from _shared import (
     convergence_chart,
+    cost_note,
     page_setup,
     sidebar_explainer,
     sidebar_status,
@@ -74,7 +75,7 @@ with st.container(border=True):
         index=list(STRATEGY_LABELS).index(settings.llm_provider),
         format_func=lambda k: FRIENDLY.get(k, k),
     )
-    n_trials = c3.number_input("Attempts", min_value=4, max_value=40, value=12, step=1)
+    n_trials = c3.number_input("Attempts", min_value=4, max_value=40, value=8, step=1)
 
     b1, b2 = st.columns([1, 3])
     run = b1.button("Run", type="primary", use_container_width=True)
@@ -86,6 +87,7 @@ with st.container(border=True):
         notes = a2.text_input("Notes", "")
         st.caption(f"Search space for `{model}`")
         st.code(describe_space(get_space(model)), language="json")
+    cost_note(n_trials=n_trials, folds=folds, model=model, dataset=dataset)
 # -- run -------------------------------------------------------------------
 if run:
     progress_bar = st.progress(0.0, text="starting...")

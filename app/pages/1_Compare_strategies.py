@@ -11,8 +11,9 @@ import pandas as pd
 import streamlit as st
 from _theme import hero, verdict
 
-from _shared import convergence_chart, page_setup, sidebar_status
+from _shared import convergence_chart, cost_note, page_setup, sidebar_status
 
+from hyperpilot.config import get_settings
 from hyperpilot.data import dataset_choices
 from hyperpilot.models import PRIMARY_METRIC
 from hyperpilot.optimize import compare_strategies
@@ -37,7 +38,7 @@ panel = st.container(border=True)
 choices = dataset_choices()
 c1, c2, c3 = panel.columns([2, 1, 1])
 dataset = c1.selectbox("Dataset", [c[0] for c in choices], format_func=lambda k: dict(choices)[k])
-n_trials = c2.slider("Attempts each", 4, 30, 12)
+n_trials = c2.slider("Attempts each", 4, 30, 6)
 with c3:
     with st.expander("Advanced"):
         model = st.selectbox("Model family", MODEL_NAMES, index=MODEL_NAMES.index("hist_gradient_boosting"))
@@ -47,6 +48,14 @@ strategies = st.multiselect(
     list(STRATEGY_LABELS),
     default=["random", "optuna", "hybrid"],
     format_func=lambda k: FRIENDLY.get(k, k),
+)
+
+cost_note(
+    n_trials=n_trials,
+    folds=get_settings().cv_folds,
+    model=model,
+    dataset=dataset,
+    n_strategies=len(strategies),
 )
 
 if st.button("Run", type="primary", disabled=not strategies):

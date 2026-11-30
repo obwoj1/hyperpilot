@@ -303,3 +303,73 @@ def trials_table(trials: list[dict[str, Any]]) -> pd.DataFrame:
         row["rationale"] = t.get("rationale", "")
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+# -- what a run is about to cost -------------------------------------------
+#: Families whose fit time climbs steeply with row count. Not a benchmark,
+#: just the two that dominate a run and will throttle a free-tier container
+#: on their own. An SVM's cost grows faster than the number of rows; the MLP
+#: makes many passes over all of them.
+SLOW_MODELS = {
+    "svm": "an SVM's cost grows faster than the row count",
+    "mlp": "a neural net makes many passes over every row",
+}
+
+#: Above this many fits, a free-tier container is in throttling territory.
+#: Chosen to sit above the shipped defaults and below the combinations that
+#: actually got the app capped.
+HEAVY_FITS = 60
+
+
+def fit_count(*, n_trials: int, folds: int, n_strategies: int = 1) -> int:
+    """How many models a run will really train.
+
+    The number people underestimate. Cross-validation means each attempt is
+    ``folds`` separate fits, and the compare page multiplies that again by the
+    number of strategies. Twelve attempts is not twelve models.
+    """
+    return n_trials * folds * max(n_strategies, 1)
+
+
+def cost_note(
+    *,
+    n_trials: int,
+    folds: int,
+    model: str,
+    dataset: str | None = None,
+    n_strategies: int = 1,
+) -> None:
+    """Say what the run will cost before it is started, and warn if it is a lot.
+
+    This exists because the app is deployed on a free tier that throttles CPU,
+    and the expensive combinations are not obvious from the controls: the cost
+    is a product of four separate numbers, three of which are tucked behind an
+    Advanced expander.
+    """
+    from hyperpilot.data import DEFAULT_MAX_ROWS, dataset_rows
+
+    fits = fit_count(n_trials=n_trials, folds=folds, n_strategies=n_strategies)
+    rows = dataset_rows(dataset) if dataset else None
+    trained_on = min(rows, DEFAULT_MAX_ROWS) if rows else None
+
+    detail = f"{fits} models to train ({n_trials} attempts x {folds} folds"
+    if n_strategies > 1:
+        detail += f" x {n_strategies} strategies"
+    detail += ")"
+    if trained_on:
+        detail += f", on {trained_on:,} rows"
+        if rows and rows > DEFAULT_MAX_ROWS:
+            detail += f" (subsampled from {rows:,})"
+    st.caption(detail + ".")
+
+    reasons = []
+    if fits > HEAVY_FITS:
+        reasons.append(f"{fits} fits is a lot for a shared free-tier container")
+    if model in SLOW_MODELS and (trained_on or 0) > 5000:
+        reasons.append(SLOW_MODELS[model])
+    if reasons:
+        st.warning(
+            "Heavy run: " + ", and ".join(reasons) + ". It will finish, but it may be "
+            "slow enough that the page times out. Fewer attempts, fewer folds or a "
+            "smaller dataset all help. For a real experiment, run it locally instead."
+        )

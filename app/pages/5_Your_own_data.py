@@ -23,11 +23,13 @@ from _shared import (
     SURFACE,
     TEXT_MUTED,
     TEXT_SECONDARY,
+    cost_note,
     page_setup,
     sidebar_explainer,
     sidebar_status,
 )
 
+from hyperpilot.config import get_settings
 from hyperpilot.data import (
     MIN_UPLOAD_ROWS,
     dataset_from_frame,
@@ -162,11 +164,12 @@ strategy = c1.selectbox(
     ["claude", "optuna", "random", "hybrid", "gemini"],
     format_func=lambda k: FRIENDLY.get(k, k),
 )
-n_trials = c2.slider("How many attempts", 4, 30, 12)
+n_trials = c2.slider("How many attempts", 4, 30, 8)
 with c3, st.expander("Advanced"):
     model = st.selectbox("Model family", MODEL_NAMES, index=MODEL_NAMES.index("hist_gradient_boosting"))
     seed = st.number_input("Seed", value=472, step=1)
 
+cost_note(n_trials=n_trials, folds=get_settings().cv_folds, model=model)
 go_button = st.button("Tune it", type="primary", width="stretch")
 
 

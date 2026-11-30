@@ -185,7 +185,7 @@ check.** That holds up under questioning in a way "our AI is 2x faster" does not
 
 ## 9. Where the project is
 
-**Done:** the code, 230 automated tests, the dashboard, the dataset decision, both
+**Done:** the code, 234 automated tests, the dashboard, the dataset decision, both
 AI integrations, the deployment gate, CI green on every push, the site live at
 <https://hyperpilot.streamlit.app/>, clean results on two datasets, and the
 **upload your own spreadsheet** page where you watch the tuning happen attempt

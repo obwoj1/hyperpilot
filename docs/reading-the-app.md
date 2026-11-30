@@ -139,9 +139,17 @@ OpenML so they work with no setup.
 | **Gemini** | Same, different model. |
 | **Hybrid** | The LLM proposes the first few, then Optuna takes over. The idea is a good starting point for the method that is good at refining. |
 
-**Attempts.** How many sets of settings to try. Each one trains a model, so this
-is what the run costs in time. 12 is a sensible look, 20 or more if you want the
-curve to flatten out.
+**Attempts.** How many sets of settings to try. The default is 8, which is
+enough to see the search find something. Push it to 20 or more if you want the
+curve to flatten out, but read the cost line first.
+
+**The cost line.** Under the controls, the app tells you how many models the run
+will actually train before you press anything. It is a number people get wrong,
+because it is a product: `attempts x CV folds`, and on the Compare page times
+the number of strategies as well. **8 attempts is not 8 models, it is 24.** Six
+attempts across three strategies is 54. If the combination is heavy enough to
+risk the free tier throttling the app, it says so and tells you what to turn
+down.
 
 ### Advanced
 

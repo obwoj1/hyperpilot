@@ -22,49 +22,64 @@ from .config import REPO_ROOT
 DATA_HOME = REPO_ROOT / "artifacts" / "data"
 
 #: Datasets the UI and CLI expose. ``offline`` ones ship with scikit-learn.
+#: The binary-classification catalogue. ``rows`` is the full size of the
+#: source table; a study subsamples to :data:`DEFAULT_MAX_ROWS`, so it is
+#: an upper bound on what any one run actually trains on.
 DATASETS: dict[str, dict] = {
     "breast_cancer": {
+        "rows": 569,
         "label": "Breast Cancer Wisconsin (offline, 569 rows)",
         "offline": True,
         "positive_class": "malignant",
     },
     "adult": {
+        "rows": 48842,
         "label": "Adult / Census Income (OpenML 1590, ~48k rows)",
         "offline": False,
         "openml_id": 1590,
         "positive_class": ">50K",
     },
     "electricity": {
+        "rows": 45312,
         "label": "Electricity market (OpenML 151, 45k rows)",
         "offline": False,
         "openml_id": 151,
         "positive_class": "UP",
     },
     "kc1": {
+        "rows": 2109,
         "label": "KC1 software defects (OpenML 1067, 2.1k rows)",
         "offline": False,
         "openml_id": 1067,
         "positive_class": "True",
     },
     "jasmine": {
+        "rows": 2984,
         "label": "Jasmine (OpenML 41143, 3k rows, mostly categorical)",
         "offline": False,
         "openml_id": 41143,
         "positive_class": "1",
     },
     "madelon": {
+        "rows": 2600,
         "label": "Madelon (OpenML 1485, 500 noisy features)",
         "offline": False,
         "openml_id": 1485,
         "positive_class": "2",
     },
     "credit_g": {
+        "rows": 1000,
         "label": "German Credit (OpenML 31, 1k rows)",
         "offline": False,
         "openml_id": 31,
         "positive_class": "bad",
     },
 }
+
+
+#: Rows a single study is allowed to train on. Big enough that a result
+#: means something, small enough that a free-tier container survives it.
+DEFAULT_MAX_ROWS = 12000
 
 
 @dataclass
@@ -322,7 +337,7 @@ def dataset_from_frame(
     positive_label: str,
     name: str = "uploaded",
     seed: int = 472,
-    max_rows: int | None = 12000,
+    max_rows: int | None = DEFAULT_MAX_ROWS,
 ) -> Dataset:
     """Build a :class:`Dataset` from an uploaded table.
 
@@ -351,6 +366,12 @@ def dataset_from_frame(
 
     y = (y_raw == positive).astype(int).rename("target")
     return split_dataset(X, y, name=name, positive=positive, seed=seed, max_rows=max_rows)
+
+
+def dataset_rows(name: str) -> int | None:
+    """Full row count of a catalogue dataset, or None if it is not one."""
+    spec = DATASETS.get(name)
+    return spec.get("rows") if spec else None
 
 
 def dataset_choices() -> list[tuple[str, str]]:
