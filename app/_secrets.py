@@ -32,22 +32,30 @@ BRIDGED_KEYS = (
     "HYPERPILOT_LLM_PROVIDER",
 )
 
-_done = False
-
 
 def bridge() -> None:
-    """Promote known secrets to environment variables, once per process."""
-    global _done
-    if _done:
-        return
+    """Promote known secrets to environment variables.
 
+    Idempotent per key, not per process. The obvious version of this caches a
+    module-level ``_done`` flag and returns early on every later call, which is
+    wrong on Streamlit Community Cloud: adding a secret reruns the page scripts
+    but leaves already-imported modules in ``sys.modules``, flag and all. A
+    secret added after the first run was therefore never picked up, and the app
+    kept reporting the key as unset while the dashboard showed it saved. The
+    per-key guard below costs a dict lookup per key per rerun and cannot get
+    stuck in that state.
+
+    An environment variable that is already set always wins, so a local ``.env``
+    is never overwritten by a secrets file.
+    """
     import streamlit as st
 
     try:
         for key in BRIDGED_KEYS:
-            if key in st.secrets and not os.environ.get(key):
+            if os.environ.get(key):
+                continue
+            if key in st.secrets:
                 os.environ[key] = str(st.secrets[key])
     except Exception:
         # No secrets file at all. Normal when running locally from .env.
         pass
-    _done = True

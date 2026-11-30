@@ -32,3 +32,9 @@ certifi>=2024.2.2
 # Rebuilt again 2026-11-30 for the run-cost note.
 # Rebuilt 2026-11-30 for the per-page explanations.
 # Rebuilt 2026-11-30 for the explainer on every page.
+
+# Touched 2026-11-30 to force a dependency rebuild. Streamlit Community Cloud
+# reruns page scripts on a push but keeps already-imported modules in
+# sys.modules, so a change to app/_secrets.py alone would not take effect and
+# MONGODB_URI would keep reading as unset. Editing this file invalidates the
+# environment, which is the only reliable way to get a genuinely fresh process.
