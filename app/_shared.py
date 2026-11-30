@@ -28,7 +28,20 @@ _secrets.bridge()
 
 from hyperpilot.config import get_settings  # noqa: E402
 from hyperpilot.models import PRIMARY_METRIC  # noqa: E402
-from hyperpilot.store import get_store, last_mongo_error  # noqa: E402
+from hyperpilot.store import get_store  # noqa: E402
+
+# Streamlit Community Cloud reruns the page scripts on a push but keeps
+# already-imported library modules in sys.modules, so for one deploy the new
+# app code can be looking at the previous src/. A hard ImportError there takes
+# the whole site down until somebody reboots it by hand. This symbol is a
+# diagnostic caption; it is not worth a white screen.
+try:
+    from hyperpilot.store import last_mongo_error  # noqa: E402
+except ImportError:  # pragma: no cover - only on a half-updated deploy
+
+    def last_mongo_error() -> str | None:
+        return None
+
 
 # -- design tokens ---------------------------------------------------------
 SURFACE = "#ffffff"
