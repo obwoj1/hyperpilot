@@ -71,3 +71,27 @@ def test_description_mentions_every_parameter(model_name):
     text = describe_space(SEARCH_SPACES[model_name])
     for name in SEARCH_SPACES[model_name]:
         assert name in text
+
+
+@pytest.mark.parametrize("model_name", MODEL_NAMES)
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf"), "nan", "inf"])
+def test_coerce_never_raises_or_emits_nan(model_name, bad):
+    space = get_space(model_name)
+    out = coerce_params(space, {name: bad for name in space})
+    for name, value in out.items():
+        spec = space[name]
+        if spec["type"] in {"float", "int"}:
+            assert value == value  # not NaN
+            assert spec["low"] <= value <= spec["high"]
+
+
+def test_coerce_infinity_clips_to_bounds():
+    space = {"n": {"type": "int", "low": 1, "high": 10}, "x": {"type": "float", "low": 0.1, "high": 2.0}}
+    assert coerce_params(space, {"n": float("inf"), "x": float("-inf")}) == {"n": 10, "x": 0.1}
+
+
+def test_coerce_snaps_ints_to_the_declared_step():
+    space = get_space("random_forest")
+    assert coerce_params(space, {"n_estimators": 333})["n_estimators"] == 350
+    assert coerce_params(space, {"n_estimators": 9999})["n_estimators"] == 700
+    assert coerce_params(space, {"n_estimators": 100})["n_estimators"] == 100
