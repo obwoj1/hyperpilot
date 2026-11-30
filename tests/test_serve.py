@@ -1,4 +1,15 @@
-"""The serving API: it must only ever serve what the promotion gate approved."""
+"""The serving API end to end: it must only ever serve what the gate approved.
+
+These run against a real :class:`Registry`, a real dataset and a real fitted
+pipeline, so they prove the whole stack is wired together. They are the slow
+half of the serving tests.
+
+``tests/test_api.py`` is the fast half: the same endpoints against a stub
+registry, covering per-case HTTP behaviour and the pipeline cache without
+training anything. The overlap is deliberate. Neither file replaces the
+other, and deleting one because it "looks like a duplicate" loses either the
+wiring proof or the edge cases.
+"""
 
 from __future__ import annotations
 

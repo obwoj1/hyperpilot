@@ -139,3 +139,36 @@ def test_an_unknown_positive_label_is_refused():
 
     with pytest.raises(ValueError, match="positive label"):
         dataset_from_frame(_upload_frame(), target="answer", positive_label="definitely")
+
+
+def test_sample_frame_is_a_valid_upload():
+    """The demo table must survive the same checks a visitor's file does."""
+    from hyperpilot.data import describe_upload, sample_frame, target_candidates
+
+    df = sample_frame()
+    assert len(df) == 700
+    assert target_candidates(df) == ["churned"]
+
+    report = describe_upload(df, "churned")
+    assert report["errors"] == []
+    assert sorted(report["labels"]) == ["no", "yes"]
+    # The identifier column is the point of the demo: it must be caught.
+    assert any("customer_id" in w for w in report["warnings"])
+
+
+def test_sample_frame_is_deterministic_and_resizable():
+    from hyperpilot.data import sample_frame
+
+    assert sample_frame(120, seed=1).equals(sample_frame(120, seed=1))
+    assert not sample_frame(120, seed=1).equals(sample_frame(120, seed=2))
+    assert len(sample_frame(200)) == 200
+
+
+def test_sample_frame_trains_into_a_usable_dataset():
+    from hyperpilot.data import dataset_from_frame, sample_frame
+
+    ds = dataset_from_frame(sample_frame(300), target="churned", positive_label="yes")
+    assert "customer_id" not in ds.X_train.columns
+    assert "contract" in ds.X_train.columns
+    assert set(pd.unique(ds.y_train)) <= {0, 1}
+    assert len(ds.X_train) + len(ds.X_val) + len(ds.X_test) == 300

@@ -95,3 +95,23 @@ def test_coerce_snaps_ints_to_the_declared_step():
     assert coerce_params(space, {"n_estimators": 333})["n_estimators"] == 350
     assert coerce_params(space, {"n_estimators": 9999})["n_estimators"] == 700
     assert coerce_params(space, {"n_estimators": 100})["n_estimators"] == 100
+
+
+def test_every_tunable_setting_has_a_plain_sentence():
+    """A setting with no explanation renders as a bare name on the upload page.
+
+    This fails the moment someone adds a knob to SEARCH_SPACES without saying
+    what it does, which is the only way the glossary goes stale.
+    """
+    from hyperpilot.spaces import PARAM_MEANINGS, SEARCH_SPACES
+
+    missing = sorted({name for space in SEARCH_SPACES.values() for name in space if name not in PARAM_MEANINGS})
+    assert missing == [], f"no plain-language meaning for: {missing}"
+
+
+def test_explain_params_pairs_values_with_their_meaning():
+    from hyperpilot.spaces import explain_params
+
+    rows = explain_params({"learning_rate": 0.1, "not_a_real_setting": 3})
+    assert rows[0][0] == "learning_rate" and rows[0][1] == 0.1 and rows[0][2]
+    assert rows[1] == ("not_a_real_setting", 3, "")

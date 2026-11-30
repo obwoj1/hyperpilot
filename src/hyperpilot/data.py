@@ -356,3 +356,55 @@ def dataset_from_frame(
 def dataset_choices() -> list[tuple[str, str]]:
     """``(key, human label)`` pairs for UI dropdowns."""
     return [(key, spec["label"]) for key, spec in DATASETS.items()]
+
+
+#: Columns of the demo table, in the order a reader should meet them.
+SAMPLE_COLUMNS = (
+    "customer_id",
+    "tenure_months",
+    "monthly_charge",
+    "support_tickets",
+    "contract",
+    "churned",
+)
+
+
+def sample_frame(n_rows: int = 700, seed: int = 472) -> pd.DataFrame:
+    """A small synthetic churn table for trying the upload page.
+
+    Built rather than shipped as a file: the repository does not carry
+    datasets, and a generated table can be regenerated at any size.
+
+    The columns are chosen to exercise the upload checks rather than to be
+    realistic. ``customer_id`` is a high-cardinality identifier that must be
+    dropped, ``contract`` is a genuine category that must be kept, and the
+    three numeric columns carry a real but noisy signal, so tuning has
+    something to find without the problem being trivial.
+    """
+    rng = np.random.default_rng(seed)
+    tenure = rng.integers(1, 72, n_rows)
+    monthly = rng.normal(70.0, 25.0, n_rows).clip(20.0, 160.0)
+    tickets = rng.poisson(1.6, n_rows)
+    contract = rng.choice(["month-to-month", "one-year", "two-year"], n_rows, p=[0.55, 0.28, 0.17])
+
+    # A logistic model with a deliberate interaction, so a linear baseline
+    # leaves something on the table for a boosted model to pick up.
+    contract_effect = np.select(
+        [contract == "month-to-month", contract == "one-year"],
+        [1.1, -0.2],
+        default=-0.9,
+    )
+    logit = -0.035 * tenure + 0.020 * monthly + 0.45 * tickets + contract_effect - 1.6
+    logit += 0.012 * tickets * monthly / 10.0
+    churned = rng.random(n_rows) < 1.0 / (1.0 + np.exp(-logit))
+
+    return pd.DataFrame(
+        {
+            "customer_id": [f"CU-{i:05d}" for i in range(n_rows)],
+            "tenure_months": tenure,
+            "monthly_charge": monthly.round(2),
+            "support_tickets": tickets,
+            "contract": contract,
+            "churned": np.where(churned, "yes", "no"),
+        }
+    )

@@ -1,4 +1,15 @@
-"""Unit tests for the FastAPI serving layer (src/hyperpilot/serve/api.py)."""
+"""The serving API in isolation (``src/hyperpilot/serve/api.py``).
+
+A stub registry and a stub pipeline stand in for the real ones, so these
+pin down what each endpoint does with a given input -- status codes, the
+threshold rule, a champion that is ``None``, a pipeline that raises, and
+that the pipeline is cached until the version changes -- without fitting a
+model. They are the fast half of the serving tests.
+
+``tests/test_serve.py`` is the slow half: the same endpoints against a real
+registry and a real dataset, proving the stack is actually wired together.
+The overlap is deliberate; see that file's note.
+"""
 
 from __future__ import annotations
 

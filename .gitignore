@@ -37,3 +37,7 @@ assets/raw-recording*
 
 # Streamlit Cloud secrets (the example file is committed, the real one is not)
 .streamlit/secrets.toml
+
+# generated on demand by hyperpilot.data.sample_frame(); the app offers it
+# as a download, so the repository does not need a copy
+assets/sample_customers.csv

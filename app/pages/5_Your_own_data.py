@@ -19,9 +19,15 @@ from _theme import hero, verdict
 
 from _shared import SERIES_1, STRATEGY_COLORS, SURFACE, TEXT_MUTED, TEXT_SECONDARY, page_setup, sidebar_status
 
-from hyperpilot.data import MIN_UPLOAD_ROWS, dataset_from_frame, describe_upload, target_candidates
+from hyperpilot.data import (
+    MIN_UPLOAD_ROWS,
+    dataset_from_frame,
+    describe_upload,
+    sample_frame,
+    target_candidates,
+)
 from hyperpilot.optimize import run_study
-from hyperpilot.spaces import MODEL_NAMES
+from hyperpilot.spaces import MODEL_NAMES, explain_params
 
 #: The objective's name as a human writes it. PRIMARY_METRIC is "roc_auc",
 #: which is a dict key, not something to print at 32px.
@@ -52,22 +58,48 @@ uploaded = st.file_uploader(
     "One column holds the answer you want predicted; the rest are what it learns from.",
 )
 
-if uploaded is None:
+# Nobody arrives holding a suitable CSV. Without a file to hand, the page is
+# a dead end and the reader never sees what it does, so it carries its own.
+SAMPLE_NAME = "sample_customers.csv"
+
+
+@st.cache_data
+def _sample_csv() -> bytes:
+    return sample_frame().to_csv(index=False).encode()
+
+
+if uploaded is None and not st.session_state.get("use_sample"):
     st.caption("No file yet. The answer column needs exactly two possible values, like yes/no, 0/1 or pass/fail.")
+    a, b = st.columns(2)
+    a.download_button(
+        "Download a sample CSV",
+        data=_sample_csv(),
+        file_name=SAMPLE_NAME,
+        mime="text/csv",
+        width="stretch",
+        help="700 made-up customers, one column saying whether each one left.",
+    )
+    if b.button("Or just load the sample", width="stretch"):
+        st.session_state["use_sample"] = True
+        st.rerun()
     st.stop()
 
-try:
-    raw = uploaded.getvalue()
-    df = pd.read_csv(io.BytesIO(raw))
-except Exception as exc:
-    st.error(f"That file could not be read as a CSV. {type(exc).__name__}: {exc}")
-    st.stop()
+if uploaded is not None:
+    source_name = uploaded.name
+    try:
+        df = pd.read_csv(io.BytesIO(uploaded.getvalue()))
+    except Exception as exc:
+        st.error(f"That file could not be read as a CSV. {type(exc).__name__}: {exc}")
+        st.stop()
+else:
+    source_name = SAMPLE_NAME
+    df = sample_frame()
 
 if df.empty:
     st.error("That file has no rows in it.")
     st.stop()
 
-st.success(f"Read **{len(df):,} rows** and **{df.shape[1]} columns** from `{uploaded.name}`.")
+st.success(f"Read **{len(df):,} rows** and **{df.shape[1]} columns** from `{source_name}`.")
 with st.expander("Look at the first few rows"):
     st.dataframe(df.head(10), width="stretch")
 
@@ -182,7 +214,7 @@ def live_chart(scores: list[float], sources: list[str]):
 if go_button:
     try:
         dataset = dataset_from_frame(
-            df, target=target, positive_label=positive, name=uploaded.name.rsplit(".", 1)[0], seed=int(seed)
+            df, target=target, positive_label=positive, name=source_name.rsplit(".", 1)[0], seed=int(seed)
         )
     except Exception as exc:
         st.error(f"That table could not be prepared for training. {exc}")
@@ -232,16 +264,24 @@ if go_button:
             seed=int(seed),
             store=store,
             tags=["upload"],
-            notes=f"uploaded file: {uploaded.name}",
+            notes=f"uploaded file: {source_name}",
             progress=on_trial,
         )
 
     bar.empty()
     status.empty()
     st.session_state["upload_result"] = result
+    # The explanation below names the target and the positive label. Keep the
+    # ones this run used: the dropdowns can be changed afterwards without
+    # re-running, and the text would then describe a run that never happened.
+    st.session_state["upload_context"] = {"target": target, "positive": positive, "labels": list(labels)}
 
 
 result = st.session_state.get("upload_result")
+context = st.session_state.get("upload_context") or {}
+ran_target = context.get("target", target)
+ran_positive = context.get("positive", positive)
+ran_labels = context.get("labels", labels)
 
 if result and result.best_score:
     first = next((t["score"] for t in result.trials if t.get("score")), None)
@@ -266,25 +306,64 @@ if result and result.best_score:
             "evidence about the AI."
         )
 
-    a, b = st.columns(2)
-    with a:
-        st.subheader("The settings it landed on")
-        st.json(result.best_params)
-    with b:
-        st.subheader("Scored on data it never saw")
-        pretty = {"roc_auc": METRIC_LABEL, "f1": "F1", "log_loss": "Log loss", "accuracy": "Accuracy"}
-        rows = [
-            {
-                "metric": pretty.get(k, k),
-                "validation": result.val_metrics.get(k),
-                "test": result.test_metrics.get(k),
-            }
-            for k in sorted(set(result.val_metrics) | set(result.test_metrics))
-            if isinstance(result.val_metrics.get(k), (int, float))
-        ]
-        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+    # -- what the headline number actually means ----------------------
+    # ROC-AUC is the objective everywhere in this project, and to anyone who
+    # has not met it "0.8439" is a number with no units and no scale. The
+    # ranking phrasing is the one definition that needs no vocabulary.
+    other = next((lab for lab in ran_labels if lab != ran_positive), "the other value")
+    st.info(
+        f"**What {result.best_score:.4f} means.** Take one row whose `{ran_target}` is "
+        f"**{ran_positive}** and one whose `{ran_target}` is **{other}**, both at random. "
+        f"**{result.best_score:.1%}** of the time the model gives the **{ran_positive}** row "
+        f"the higher score. A coin flip would be 50%. Perfect would be 100%."
+    )
+
+    st.subheader("The settings it landed on")
+    st.caption(
+        "These are the dials. Nothing about the data or the model changed during the "
+        "search; only these did, and that is where the whole gain came from."
+    )
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {"setting": name, "value": f"{value:.4g}" if isinstance(value, float) else value, "what it does": why}
+                for name, value, why in explain_params(result.best_params)
+            ]
+        ),
+        width="stretch",
+        hide_index=True,
+    )
+
+    st.subheader("Scored on data it never saw")
+    pretty = {
+        "roc_auc": METRIC_LABEL,
+        "f1": "F1",
+        "log_loss": "Log loss",
+        "accuracy": "Accuracy",
+    }
+    meaning = {
+        "roc_auc": "How well it ranks. The number the search was aiming at.",
+        "f1": "How it does on the rarer answer specifically.",
+        "log_loss": "How wrong it is when it is wrong. Lower is better here.",
+        "accuracy": "Plain percentage correct. Flattering when one answer is rare.",
+    }
+    rows = [
+        {
+            "metric": pretty.get(k, k),
+            "validation": result.val_metrics.get(k),
+            "test": result.test_metrics.get(k),
+            "what it measures": meaning.get(k, ""),
+        }
+        for k in sorted(set(result.val_metrics) | set(result.test_metrics))
+        if isinstance(result.val_metrics.get(k), (int, float))
+    ]
+    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
     st.caption(
-        "Validation is what the promotion gate reads. Test is read once, for reporting, "
-        "and never influences a decision. That separation is what makes the test number honest."
+        f"**Two columns because the data was cut three ways.** The search only ever saw the "
+        f"training rows. **Validation** is the slice used to pick the winner out of "
+        f"{len(result.trials)} attempts, so it is slightly flattering by construction. "
+        "**Test** was locked away and read exactly once, after everything was decided, so it "
+        "is the number to quote. If test is far below validation, the search found something "
+        "that suited the validation rows rather than something real."
     )

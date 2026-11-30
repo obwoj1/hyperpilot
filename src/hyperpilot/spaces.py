@@ -157,3 +157,45 @@ def describe_space(space: Space) -> str:
             scale = "log" if spec.get("log") else "linear"
             lines.append(f'  "{name}": {spec["type"]} in [{spec["low"]}, {spec["high"]}] ({scale} scale)')
     return "{\n" + ",\n".join(lines) + "\n}"
+
+
+#: One plain sentence per tunable setting, for readers who have never met it.
+#:
+#: The upload page showed the winning configuration as raw JSON, which tells a
+#: reader who already knows the library nothing new and a reader who does not
+#: nothing at all. Keyed by the same names as :data:`SEARCH_SPACES`; a setting
+#: added there and not here falls back to showing its own name.
+PARAM_MEANINGS: dict[str, str] = {
+    # hist_gradient_boosting
+    "learning_rate": ("How big a correction each round makes. Small is careful and slow, large overshoots."),
+    "max_iter": (
+        "How many rounds of correction to run. More rounds fit the training data closer, "
+        "up to the point of memorising it."
+    ),
+    "max_leaf_nodes": (
+        "How many questions each round may ask. More means finer distinctions and a greater risk of chasing noise."
+    ),
+    "min_samples_leaf": (
+        "The fewest examples a conclusion may rest on. Higher refuses to draw conclusions from a handful of rows."
+    ),
+    "l2_regularization": (
+        "How hard the model is pushed back toward simpler answers. Higher trades a little accuracy for steadiness."
+    ),
+    # random_forest
+    "n_estimators": "How many separate trees vote. More votes steady the answer and cost more time.",
+    "max_depth": "How many questions deep any one tree may go.",
+    "max_features": (
+        "How much of the data each split may look at. Less makes the trees disagree more, "
+        "which is what makes the vote worth taking."
+    ),
+    # logistic_regression
+    "C": "How much the model is allowed to trust the training data. Lower keeps it cautious.",
+    "solver": "The numerical method used to fit it. Affects speed, not what it learns.",
+    # shared
+    "class_weight": "Whether the rarer answer is given extra weight so it is not ignored.",
+}
+
+
+def explain_params(params: dict) -> list[tuple[str, object, str]]:
+    """``(name, value, plain sentence)`` for each setting, for display."""
+    return [(name, value, PARAM_MEANINGS.get(name, "")) for name, value in params.items()]
