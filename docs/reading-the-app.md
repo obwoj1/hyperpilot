@@ -11,6 +11,61 @@ there**.
 
 ---
 
+## What this covers, and what it does not
+
+**Yes/no questions only.** Every dataset, every score and every model in here is
+a **binary classification** problem: two possible answers, and the model's job
+is to rank one above the other. Will this customer leave. Is this tumour
+malignant. Does this module have a defect.
+
+It does not do numbers-on-a-scale (predicting a house price), more than two
+categories, time series, text or images.
+
+That is a deliberate narrowing, not a missing feature. The thing being measured
+is **whether an AI picks hyperparameters in fewer tries than random search**.
+To measure that you need one score that means the same thing on every dataset,
+so that a result on one is comparable with a result on another. ROC-AUC does
+that for yes/no problems. The moment you mix in regression you need a different
+score, which means a different objective, which means the arms are no longer
+being compared on identical terms, and the one thing holding the project
+together is gone.
+
+The method is not limited to classification. The **experiment** is.
+
+### Why there is a catalogue of datasets rather than one
+
+Seven, actually: `breast_cancer`, `adult`, `electricity`, `kc1`, `jasmine`,
+`madelon`, `credit_g`.
+
+Two reasons.
+
+**One result on one dataset is an anecdote.** If Claude beats random on a single
+table, the honest reading is that it beat random on that table. A catalogue
+means a finding can be checked somewhere else, and the ones where it does not
+hold get reported too.
+
+**Datasets differ in whether tuning even matters.** Some are so easy that every
+setting scores about the same. The gap between the best and worst settings is
+the **tuning headroom**, and it was measured across 14 candidates before any
+of this was run:
+
+- `kc1` and `madelon` came out highest, at **0.0222**
+- `electricity` came second, at **0.0104**
+- `adult`, which was the original pick, came in at **0.0029**, which is noise
+
+That 0.0029 is the whole point. On Adult there is almost nothing for a search to
+find, so **no strategy can be shown to beat another there** no matter how good
+it is. Running the experiment on it would have produced a flat table and a
+wasted month. `kc1` is the headline dataset because it was measured to have room
+in it, not because it sounded good.
+
+The rest earn their place by being different in a way that could break a
+finding: `jasmine` is mostly categorical columns, `madelon` has 500 features and
+most of them are noise, `breast_cancer` ships offline so the app works with no
+internet, `adult` is the big one at 48k rows.
+
+---
+
 ## The score, once, so it is not re-explained five times
 
 Everywhere you see a score it is **ROC-AUC**, written `roc_auc`.
