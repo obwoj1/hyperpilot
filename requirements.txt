@@ -29,3 +29,4 @@ certifi>=2024.2.2
 # rebuild. If the deployed app is missing something that is on main, that is
 # the cause, and this is the lever. Rebuilt 2026-11-30 for the six model
 # families.
+# Rebuilt again 2026-11-30 for the run-cost note.

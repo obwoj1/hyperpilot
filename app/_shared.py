@@ -346,7 +346,17 @@ def cost_note(
     is a product of four separate numbers, three of which are tucked behind an
     Advanced expander.
     """
-    from hyperpilot.data import DEFAULT_MAX_ROWS, dataset_rows
+    # Same half-updated-deploy hazard as last_mongo_error above: the page
+    # scripts are rerun on a push while hyperpilot.* stays in sys.modules, so
+    # for one deploy these names may not exist yet. A caption is not worth a
+    # white screen, so the run cost is still shown, just without row counts.
+    try:
+        from hyperpilot.data import DEFAULT_MAX_ROWS, dataset_rows
+    except ImportError:  # pragma: no cover - only on a half-updated deploy
+        DEFAULT_MAX_ROWS = 0
+
+        def dataset_rows(name: str) -> int | None:
+            return None
 
     fits = fit_count(n_trials=n_trials, folds=folds, n_strategies=n_strategies)
     rows = dataset_rows(dataset) if dataset else None
