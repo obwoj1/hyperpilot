@@ -93,24 +93,53 @@ That turns it into a conversation, which scores better than a longer monologue.
 
 # Q&A prep
 
-**"Why that dataset — didn't you use Adult before?"**
-> "We're swapping it. For this project the dataset criterion isn't 'is it interesting', it's 'does tuning actually move the score'. We ran a measurement across ten candidates to pick one where the gap between a default model and a tuned one is big enough to detect." *(Fill in the winner once the benchmark finishes.)*
+**“What are hyperparameters?”**
+> They’re the settings you choose before training a model, like how fast it learns or how complicated it can get. We’re testing different ways to choose those settings.
 
-**"What happened to Kubernetes / Vertex AI / React?"**
-> "Scoped out on purpose. The deliverable is a live demo plus a reproducible result, and a cluster gives us neither. We kept a Dockerfile so the path stays open."
+**“What exactly did you test?”**
+> We tested whether an AI advisor can reach a good score in fewer attempts. We’re not claiming it makes a better final model.
 
-**"Isn't this just prompting an LLM?"**
-> "The prompting is one of four arms. The project is the comparison — same search space, same objective, same split, same budget. Without the baselines there'd be nothing to claim."
+**“How did you keep the comparison fair?”**
+> We kept the model, data splits, scoring method and training code the same. The only thing we changed was who picked the settings.
 
-**"How do you know the LLM isn't making things up?"**
-> "We assume it is. Values get clipped, unknown parameters dropped, duplicates rejected. If a call fails, that trial becomes a random draw that's *labelled* random — so our results can't accidentally credit the LLM for something it didn't do."
+**“What does ‘attempts to match random’ mean?”**
+> We use random search’s best score as the target, then count how many attempts each method takes to reach it. Fewer is better. If a method didn’t reach the target within 25 attempts, we show that too.
 
-**"What if it doesn't work?"**
-> "Then we report that it doesn't. A clean negative result beats a number we can't defend."
+**“Why did you choose kc1?”**
+> We first checked which datasets had enough room for tuning to make a difference. kc1 had that headroom, and it’s based on real NASA software data: each row describes a software module, and the model predicts whether it had a defect.
 
-**"Why ROC-AUC and not accuracy?"**
-> "The data is 24% positive. A model that says 'no' to everyone scores 76% and is worthless."
+**“Why use ROC-AUC instead of accuracy?”**
+> Only about 15% of the kc1 examples are defective. A model could get 84.5% accuracy by predicting “no defect” every time, but it would miss every defect. ROC-AUC tells us whether the model tends to rank defective examples higher.
 
+**“What did you find on kc1?”**
+> Claude reached the target in 5.3 attempts on average and got there in all three runs. Random search needed 12 attempts and also got there in all three. Optuna was close at six attempts, but missed once. So the result points to better reliability for Claude on kc1; it doesn’t prove Claude is faster overall.
+
+**“Did the result hold on electricity?”**
+> No. Claude reached the target in only one of the three runs, while random search reached it in all three. We included that result because it shows the kc1 finding doesn’t automatically carry over to another dataset.
+
+**“Did the AI save time?”**
+> No, not in these experiments. Claude took longer than Optuna overall: 74 seconds versus 39 on kc1, and 301 versus 160 on electricity. Most of the extra time was waiting for the API.
+
+**“Why do some slides say five strategies, while the results show four?”**
+> The app has five strategies, including Gemini. We left Gemini out of the final results because quota errors caused some trials to fall back to random search. We didn’t want to present those as genuine Gemini results.
+
+**“What happens if the AI suggests a setting that won’t work?”**
+> The app checks its suggestions against the allowed settings and adjusts values that are out of range. If an API call still fails, that attempt uses random search and is marked as a fallback.
+
+**“How did you keep the final scores honest?”**
+> We used one part of the data to tune, another to decide whether to promote a model, and held back the test data for the final score. That way, the test data wasn’t used to pick the winner.
+
+**“What does the deployment gate do?”**
+> It checks whether a candidate beats the current model on validation data. If it doesn’t clear the required margin, it’s rejected. The Registry page lets someone roll back to an older model; rollback isn’t automatic.
+
+**“What is the question panel in the sidebar?”**
+> It’s a chat where you can type a question about the page you’re viewing. Claude answers using that page’s context. It’s separate from the AI advisor in the experiment and doesn’t affect the results.
+
+**“Why didn’t you use Kubernetes or Vertex AI?”**
+> They would add infrastructure, but they wouldn’t help answer our experiment question. We used Streamlit for the demo and GitHub Actions for automated checks, and documented the cloud choices.
+
+**“What are the limits of this result?”**
+> We only ran three seeds, and the reported comparison uses one model family. That’s too little to claim the result is statistically proven or will apply everywhere. The result also didn’t hold on electricity.
 ---
 
 # Before you walk in
