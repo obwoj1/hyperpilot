@@ -41,6 +41,8 @@ strategy comparison, the leaderboard reading from MongoDB, the promotion gate,
 live prediction, an uploaded spreadsheet tuned end to end, and the explainer
 panel answering a question about the numbers on screen.*
 
+**Presenting the project?** See the [speaker script and Q&A prep](presentation/Team_6_SCRIPT.md#qa-prep).
+
 ---
 
 ## 🛠️ Installation & Setup
