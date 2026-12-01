@@ -21,9 +21,6 @@
 | **Tariq Lukis** | [`@taluk1`](https://github.com/taluk1) |
 | **Shane Marks** | [`@freewockyy`](https://github.com/freewockyy) |
 
-Roles and task ownership have not been decided yet — the areas of the codebase
-and the open work are listed unassigned in [`docs/TEAM.md`](docs/TEAM.md) for the
-team to divide up together.
 
 ---
 
