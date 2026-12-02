@@ -86,6 +86,20 @@ def sidebar_status() -> Any:
                 st.caption(f"`MONGODB_URI` is set but the cluster refused the connection: {reason}")
             else:
                 st.caption("`MONGODB_URI` is set but Mongo is switched off.")
+        # Where champions live is worth stating next to where results live.
+        # On free hosting the container's disk is wiped on restart, so a
+        # filesystem registry quietly loses every model anybody shipped, and
+        # a reader deserves to know that before they ship one.
+        try:
+            from hyperpilot.registry import Registry
+
+            registry_backend = Registry().backend.name
+        except Exception:  # pragma: no cover - a sick registry must not blank the page
+            registry_backend = "unavailable"
+        st.write(f"**Model registry:** `{registry_backend}`")
+        if registry_backend == "filesystem" and store.backend == "mongodb":
+            st.caption("Champions are on local disk, so they are lost when the app restarts.")
+
         default = settings.llm_provider
         if settings.use_claude:
             st.write(f"**Claude advisor:** live (`{settings.anthropic_model}`)")

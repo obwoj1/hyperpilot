@@ -12,24 +12,19 @@ for reporting, which keeps the final test number an honest estimate.
 
 from __future__ import annotations
 
-import json
 import logging
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import joblib
-
 from .config import Settings, get_settings
 from .data import Dataset, load_dataset
 from .models import PRIMARY_METRIC, build_pipeline, evaluate_on
+from .registry_backends import RegistryBackend, build_backend
 from .store import ExperimentStore, get_store
 
 log = logging.getLogger(__name__)
-
-CHAMPION_FILE = "champion.json"
-HISTORY_FILE = "history.jsonl"
 
 
 def _now() -> str:
@@ -66,71 +61,60 @@ class Decision:
 
 
 class Registry:
-    """Filesystem-backed registry of fitted pipelines."""
+    """Registry of fitted pipelines, behind a swappable storage backend.
 
-    def __init__(self, root: str | Path | None = None, *, settings: Settings | None = None) -> None:
+    The backend is the filesystem unless a MongoDB URI is configured, in which
+    case champions and artifacts go there instead. That is not a preference:
+    the app's hosting wipes its disk on restart, so a filesystem registry
+    there silently loses every model anybody shipped.
+    """
+
+    def __init__(
+        self,
+        root: str | Path | None = None,
+        *,
+        settings: Settings | None = None,
+        backend: RegistryBackend | None = None,
+    ) -> None:
         self.settings = settings or get_settings()
-        self.root = Path(root or self.settings.registry_dir)
-        self.root.mkdir(parents=True, exist_ok=True)
+        self.backend = backend or build_backend(self.settings, root)
+
+    @property
+    def root(self) -> Path | None:
+        """Where a filesystem-backed registry lives, else None."""
+        return getattr(self.backend, "root", None)
 
     # -- layout -------------------------------------------------------
     @staticmethod
     def key_for(dataset: str, model: str) -> str:
         return f"{dataset}__{model}"
 
-    def _dir(self, key: str) -> Path:
-        path = self.root / key
-        (path / "versions").mkdir(parents=True, exist_ok=True)
-        return path
-
-    def _champion_path(self, key: str) -> Path:
-        return self._dir(key) / CHAMPION_FILE
-
-    def _history_path(self, key: str) -> Path:
-        return self._dir(key) / HISTORY_FILE
-
     # -- reads --------------------------------------------------------
     def champion(self, key: str) -> dict[str, Any] | None:
-        path = self._champion_path(key)
-        if not path.exists():
-            return None
-        return json.loads(path.read_text(encoding="utf-8"))
+        return self.backend.read_champion(key)
 
     def history(self, key: str) -> list[dict[str, Any]]:
-        path = self._history_path(key)
-        if not path.exists():
-            return []
-        out = []
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                out.append(json.loads(line))
-        return out
+        return self.backend.read_history(key)
 
     def keys(self) -> list[str]:
-        return sorted(p.name for p in self.root.iterdir() if p.is_dir())
+        return self.backend.list_keys()
 
     def load_pipeline(self, key: str, version: str | None = None):
-        """Load the champion pipeline (or a specific version) from disk."""
+        """Load the champion pipeline, or a specific version."""
         if version is None:
             champ = self.champion(key)
             if champ is None:
                 raise FileNotFoundError(f"no champion registered for {key!r}")
             version = champ["version"]
-        path = self._dir(key) / "versions" / f"{version}.joblib"
-        if not path.exists():
-            raise FileNotFoundError(f"no artifact for {key}/{version}")
-        return joblib.load(path)
+        return self.backend.read_artifact(key, version)
 
     # -- writes -------------------------------------------------------
     def _write_version(self, key: str, version: str, pipeline, meta: dict[str, Any]) -> None:
-        versions = self._dir(key) / "versions"
-        joblib.dump(pipeline, versions / f"{version}.joblib")
-        (versions / f"{version}.json").write_text(json.dumps(meta, indent=2, default=str), encoding="utf-8")
-        with self._history_path(key).open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(meta, default=str) + "\n")
+        self.backend.write_artifact(key, version, pipeline)
+        self.backend.append_history(key, meta)
 
     def _set_champion(self, key: str, meta: dict[str, Any]) -> None:
-        self._champion_path(key).write_text(json.dumps(meta, indent=2, default=str), encoding="utf-8")
+        self.backend.write_champion(key, meta)
 
     # -- the gate -----------------------------------------------------
     def submit(
@@ -170,7 +154,7 @@ class Registry:
         version, n = f"v{stamp}", 1
         # Two submissions inside one second must not share a version: the second
         # would overwrite the first one's artifact, including a live champion's.
-        while (self._dir(key) / "versions" / f"{version}.joblib").exists():
+        while self.backend.has_artifact(key, version):
             n += 1
             version = f"v{stamp}-{n}"
         meta = {

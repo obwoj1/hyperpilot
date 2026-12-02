@@ -47,3 +47,7 @@ certifi>=2024.2.2
 # Touched 2026-12-01 again: the upload cap added delete_dataset to both store
 # backends, so the environment is invalidated rather than trusting a push to
 # reload changed modules.
+
+# Touched 2026-12-01: the registry gained a MongoDB backend (GridFS for the
+# fitted pipelines). New module, so the environment is invalidated rather than
+# trusting a push to reload it.

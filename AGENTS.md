@@ -35,18 +35,19 @@ src/hyperpilot/
   models.py     pipelines, metrics, the CV objective
   optimize.py   the study loop
   registry.py   promotion gate + rollback
+  registry_backends.py  where champions live: filesystem or MongoDB
   explain.py    Claude-backed explainer panel (Sonnet; never touches a trial)
   cli.py        python -m hyperpilot.cli
   search/       random · optuna_tpe · claude · gemini · hybrid, + prompts.py
   store/        mongo.py and local.py behind base.py
 app/            Streamlit UI, Home.py + pages/
-tests/          258 tests, all offline
+tests/          280 tests, all offline
 ```
 
 ## Commands
 
 ```bash
-pytest                                    # 258 tests, no credentials needed
+pytest                                    # 280 tests, no credentials needed
 ruff check . && ruff format --check .     # CI runs exactly this
 streamlit run app/main.py                 # the UI
 python -m hyperpilot.cli run --help
@@ -58,6 +59,13 @@ python -m hyperpilot.cli compare --dataset adult --strategies random,optuna --tr
 - **Three splits, not two.** `train` tunes, `validation` drives the promotion
   gate, `test` is read once for reporting. Never let the gate touch `test` —
   that is what makes the published number honest.
+- **The registry follows the store.** With a `MONGODB_URI` set, champions and
+  fitted pipelines go to Mongo (GridFS for the artifacts, so a 700-tree forest
+  still fits); without one, the filesystem. This is not a preference: the
+  app's hosting wipes its disk on restart, so a filesystem registry there
+  loses every shipped model. An explicit `Registry(root=...)` always means the
+  filesystem, so tests and the CLI keep their isolation. Nothing migrates
+  between backends, on purpose.
 - **An uploaded table must be persisted before it is trained on.**
   `data.save_upload()` writes it to the store under an `upload-<slug>-<hash>`
   id, and `load_dataset()` resolves that id back to the *identical* split.
