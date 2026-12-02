@@ -38,3 +38,8 @@ certifi>=2024.2.2
 # sys.modules, so a change to app/_secrets.py alone would not take effect and
 # MONGODB_URI would keep reading as unset. Editing this file invalidates the
 # environment, which is the only reliable way to get a genuinely fresh process.
+
+# Touched 2026-12-01 for the uploaded-dataset store. src/hyperpilot/data.py and
+# the store backends both changed; this project has twice seen Streamlit Cloud
+# keep old modules in sys.modules across a push, so the environment is
+# invalidated deliberately rather than hoped about.
