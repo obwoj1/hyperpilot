@@ -26,6 +26,40 @@ def _isolate_env(tmp_path, monkeypatch):
     monkeypatch.setenv("HYPERPILOT_REGISTRY_DIR", str(tmp_path / "registry"))
     monkeypatch.delenv("MONGODB_URI", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    # Both provider keys, not just Gemini's. The shared tests are parametrized
+    # over every registered strategy, so with a working ANTHROPIC_API_KEY in
+    # the environment the claude and hybrid arms call the real API, retry with
+    # backoff and turn a 50-second suite into a ten-minute one that also costs
+    # money. This was invisible while the key in .env happened to be invalid:
+    # every call failed instantly, so the suite looked offline when it was
+    # only broken. "All offline, no credentials needed" has to be enforced
+    # here or it is not true.
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_network(monkeypatch):
+    """Make a real MongoDB connection impossible, loudly.
+
+    Clearing the environment is not enough on its own: any code path that
+    builds a client from a hard-coded or constructed URI slips straight past
+    it, and the symptom is not a failure but a slow test nobody investigates.
+    This suite claims to run offline with no credentials, so reaching for a
+    cluster should break the test that did it rather than quietly cost five
+    seconds and somebody else's money.
+
+    A test that wants a client patches ``pymongo.MongoClient`` itself, which
+    overrides this.
+    """
+    import pymongo
+
+    def refuse(*args, **kwargs):
+        raise AssertionError(
+            "a test tried to open a real MongoDB connection. Patch "
+            "pymongo.MongoClient (mongomock) or pass an explicit store/backend."
+        )
+
+    monkeypatch.setattr(pymongo, "MongoClient", refuse)
 
 
 @pytest.fixture(scope="session")

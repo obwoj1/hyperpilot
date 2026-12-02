@@ -495,10 +495,18 @@ def _evict_old_uploads(store, *, keeping: str | None = None) -> list[str]:
     # list_datasets is newest-first. The incoming table is replacing or
     # joining them, so it claims one of the slots.
     budget = max(MAX_STORED_UPLOADS - (0 if any(r.get("dataset_id") == keeping for r in records) else 1), 0)
+    candidates = records[budget:]
+    if not candidates:
+        # Under the cap, which is the overwhelmingly common case. Return before
+        # touching the registry: asking it which datasets are protected opens a
+        # database connection, and doing that on every single save made an
+        # upload depend on the registry being reachable for no benefit at all.
+        return []
+
     protected = _champion_dataset_ids()
 
     removed: list[str] = []
-    for record in records[budget:]:
+    for record in candidates:
         dataset_id = record.get("dataset_id")
         if not dataset_id or dataset_id == keeping or dataset_id in protected:
             continue
