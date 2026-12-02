@@ -108,3 +108,12 @@ class LocalStore(ExperimentStore):
         # The CSV payload is the whole point of the record and far too large to
         # hand to a dropdown, so the listing drops it.
         return [{k: v for k, v in d.items() if k != "csv"} for d in records[:limit]]
+
+    def delete_dataset(self, dataset_id: str) -> bool:
+        with self._lock:
+            records = self._read(DATASETS)
+            keep = [d for d in records if d.get("dataset_id") != dataset_id]
+            if len(keep) == len(records):
+                return False
+            self._rewrite(DATASETS, keep)
+            return True

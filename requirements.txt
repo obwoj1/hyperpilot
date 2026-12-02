@@ -43,3 +43,7 @@ certifi>=2024.2.2
 # the store backends both changed; this project has twice seen Streamlit Cloud
 # keep old modules in sys.modules across a push, so the environment is
 # invalidated deliberately rather than hoped about.
+
+# Touched 2026-12-01 again: the upload cap added delete_dataset to both store
+# backends, so the environment is invalidated rather than trusting a push to
+# reload changed modules.

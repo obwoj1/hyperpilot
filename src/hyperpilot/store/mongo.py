@@ -123,5 +123,8 @@ class MongoStore(ExperimentStore):
         cursor = self.db[DATASETS].find({}, projection).sort("created_at", -1).limit(limit)
         return list(cursor)
 
+    def delete_dataset(self, dataset_id: str) -> bool:
+        return self.db[DATASETS].delete_one({"dataset_id": dataset_id}).deleted_count > 0
+
     def close(self) -> None:
         self.client.close()

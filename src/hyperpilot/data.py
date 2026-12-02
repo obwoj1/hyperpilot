@@ -442,6 +442,7 @@ def save_upload(
 
     store = store or get_store()
     dataset_id = upload_id(csv_text, target=target, positive_label=positive_label, source_name=source_name)
+    _evict_old_uploads(store, keeping=dataset_id)
     frame = pd.read_csv(io.StringIO(csv_text))
     store.save_dataset(
         {
@@ -458,6 +459,55 @@ def save_upload(
         }
     )
     return dataset_id
+
+
+def _champion_dataset_ids() -> set[str]:
+    """Uploads a registry champion still depends on.
+
+    A registry key is ``<dataset>__<model>``. Evicting the table under a
+    champion would strand a model that can never be evaluated or challenged
+    again, which is worse than keeping one extra CSV.
+    """
+    try:
+        from .registry import Registry
+
+        return {key.split("__", 1)[0] for key in Registry().keys()}
+    except Exception:
+        # No registry, or an unreadable one. Protect nothing rather than
+        # refuse to evict: the cap is the point.
+        return set()
+
+
+def _evict_old_uploads(store, *, keeping: str | None = None) -> list[str]:
+    """Drop the oldest uploads beyond the cap. Returns what was removed.
+
+    Called before a save so the cap holds including the table about to land.
+    Never raises: a full store should refuse the new upload loudly, not fail
+    halfway through tidying up.
+    """
+    from .store.base import MAX_STORED_UPLOADS
+
+    try:
+        records = store.list_datasets(limit=1000)
+    except Exception:
+        return []
+
+    # list_datasets is newest-first. The incoming table is replacing or
+    # joining them, so it claims one of the slots.
+    budget = max(MAX_STORED_UPLOADS - (0 if any(r.get("dataset_id") == keeping for r in records) else 1), 0)
+    protected = _champion_dataset_ids()
+
+    removed: list[str] = []
+    for record in records[budget:]:
+        dataset_id = record.get("dataset_id")
+        if not dataset_id or dataset_id == keeping or dataset_id in protected:
+            continue
+        try:
+            if store.delete_dataset(dataset_id):
+                removed.append(dataset_id)
+        except Exception:
+            continue
+    return removed
 
 
 def load_upload(dataset_id: str, *, seed: int = 472, max_rows: int | None = DEFAULT_MAX_ROWS, store=None) -> Dataset:

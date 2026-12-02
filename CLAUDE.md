@@ -40,13 +40,13 @@ src/hyperpilot/
   search/       random · optuna_tpe · claude · gemini · hybrid, + prompts.py
   store/        mongo.py and local.py behind base.py
 app/            Streamlit UI, Home.py + pages/
-tests/          253 tests, all offline
+tests/          258 tests, all offline
 ```
 
 ## Commands
 
 ```bash
-pytest                                    # 253 tests, no credentials needed
+pytest                                    # 258 tests, no credentials needed
 ruff check . && ruff format --check .     # CI runs exactly this
 streamlit run app/main.py                 # the UI
 python -m hyperpilot.cli run --help
@@ -92,7 +92,7 @@ python -m hyperpilot.cli compare --dataset adult --strategies random,optuna --tr
 - **New strategy:** subclass `Advisor`, implement `suggest()`, register in
   `STRATEGIES`. Shared tests run against every registered strategy.
 - **New store backend:** implement `ExperimentStore`, including the three
-  dataset methods (`save_dataset` / `get_dataset` / `list_datasets`); keep
+  dataset methods (`save_dataset` / `get_dataset` / `list_datasets` / `delete_dataset`); keep
   `test_store.py` and `test_uploaded_datasets.py` green.
 
 ## Settled, and how

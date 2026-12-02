@@ -44,6 +44,7 @@ from hyperpilot.models import PRIMARY_METRIC
 from hyperpilot.optimize import run_study
 from hyperpilot.registry import Registry
 from hyperpilot.spaces import MODEL_NAMES, explain_params
+from hyperpilot.store.base import MAX_STORED_UPLOADS
 
 #: The objective's name as a human writes it. PRIMARY_METRIC is "roc_auc",
 #: which is a dict key, not something to print at 32px.
@@ -88,6 +89,15 @@ uploaded = st.file_uploader(
     type=["csv"],
     help=f"A CSV with one row per example and at least {MIN_UPLOAD_ROWS} rows. "
     "One column holds the answer you want predicted; the rest are what it learns from.",
+)
+
+# Said plainly and before the upload, not buried in a policy nobody opens.
+# This is a public app: a file dropped here is kept so the result can be
+# checked later, and anyone can read the leaderboard it appears in.
+st.caption(
+    f"This is a public demo. A table you upload is **stored** so the run can be "
+    f"reproduced and challenged later, and it is **visible to anyone** using the app. "
+    f"The newest {MAX_STORED_UPLOADS} are kept. Please do not upload anything private."
 )
 
 # Nobody arrives holding a suitable CSV. Without a file to hand, the page is

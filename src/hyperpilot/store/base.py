@@ -16,6 +16,12 @@ DATASETS = "datasets"
 #: somebody to use the experiment store as file hosting.
 MAX_STORED_CSV_BYTES = 4 * 1024 * 1024
 
+#: How many uploaded tables the store keeps. Anyone who finds the public URL
+#: can push a spreadsheet into this database, so the oldest are evicted rather
+#: than left to grow without limit. A table a registry champion still depends
+#: on is never evicted: deleting it would strand a model nobody could evaluate.
+MAX_STORED_UPLOADS = 25
+
 
 class ExperimentStore(ABC):
     """Append-only record of everything a study produced."""
@@ -69,6 +75,10 @@ class ExperimentStore(ABC):
     @abstractmethod
     def list_datasets(self, *, limit: int = 50) -> list[dict[str, Any]]:
         """Most recently uploaded datasets first, without their CSV payload."""
+
+    @abstractmethod
+    def delete_dataset(self, dataset_id: str) -> bool:
+        """Remove one stored upload. True if it was there."""
 
     # -- shared convenience -------------------------------------------
     def best_trial(self, study_id: str) -> dict[str, Any] | None:

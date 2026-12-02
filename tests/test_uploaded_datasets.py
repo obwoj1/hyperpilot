@@ -200,6 +200,80 @@ def test_a_run_reads_its_dataset_from_the_store_it_writes_to(tmp_path, csv_text)
     assert result.dataset == dataset_id
 
 
+def _save(store, n: int, name: str) -> str:
+    """One distinct upload, sized so each gets its own id."""
+    return save_upload(
+        sample_frame(100 + n, seed=472).to_csv(index=False),
+        target="churned",
+        positive_label="yes",
+        source_name=name,
+        store=store,
+    )
+
+
+def test_the_store_keeps_only_the_newest_uploads(store, monkeypatch):
+    """Anyone can upload to a public app; the store must not grow forever."""
+    monkeypatch.setattr("hyperpilot.store.base.MAX_STORED_UPLOADS", 3)
+
+    ids = [_save(store, n, f"t{n}.csv") for n in range(6)]
+
+    kept = {r["dataset_id"] for r in store.list_datasets()}
+    assert len(kept) <= 3
+    assert ids[-1] in kept, "the upload that just arrived must survive"
+    assert ids[0] not in kept, "the oldest should have been evicted"
+
+
+def test_eviction_never_strands_a_champion(tmp_path, store, monkeypatch):
+    """Deleting the table under a champion leaves a model nobody can judge."""
+    from hyperpilot.registry import Registry
+
+    monkeypatch.setattr("hyperpilot.store.base.MAX_STORED_UPLOADS", 2)
+    registry = Registry(tmp_path / "reg")
+
+    oldest = _save(store, 0, "precious.csv")
+    registry.submit(
+        dataset=oldest,
+        model="hist_gradient_boosting",
+        params={"max_iter": 100},
+        store=store,
+    )
+    monkeypatch.setattr("hyperpilot.data._champion_dataset_ids", lambda: {oldest})
+
+    for n in range(1, 5):
+        _save(store, n, f"t{n}.csv")
+
+    kept = {r["dataset_id"] for r in store.list_datasets()}
+    assert oldest in kept, "a dataset with a champion must not be evicted"
+
+
+def test_champion_lookup_really_finds_a_shipped_upload(tmp_path, store, monkeypatch):
+    """The protection above is only worth anything if this finds them."""
+    from hyperpilot import data as data_module
+    from hyperpilot.registry import Registry
+
+    registry = Registry(tmp_path / "reg")
+    dataset_id = _save(store, 0, "shipped.csv")
+    registry.submit(dataset=dataset_id, model="hist_gradient_boosting", params={"max_iter": 100}, store=store)
+
+    monkeypatch.setattr("hyperpilot.registry.Registry", lambda *a, **k: registry)
+    assert dataset_id in data_module._champion_dataset_ids()
+
+
+def test_an_unreadable_registry_does_not_block_eviction(monkeypatch):
+    """The cap is the point; failing to read champions must not stop it."""
+    from hyperpilot import data as data_module
+
+    def explode(*a, **k):
+        raise RuntimeError("registry directory is gone")
+
+    monkeypatch.setattr("hyperpilot.registry.Registry", explode)
+    assert data_module._champion_dataset_ids() == set()
+
+
+def test_deleting_an_absent_dataset_is_not_an_error(store):
+    assert store.delete_dataset("upload-nothing-deadbeef") is False
+
+
 def test_uploads_carry_a_readable_label(saved):
     dataset_id, store = saved
 
