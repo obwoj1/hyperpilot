@@ -51,3 +51,5 @@ certifi>=2024.2.2
 # Touched 2026-12-01: the registry gained a MongoDB backend (GridFS for the
 # fitted pipelines). New module, so the environment is invalidated rather than
 # trusting a push to reload it.
+
+# Touched 2026-12-01: registry TLS fix.

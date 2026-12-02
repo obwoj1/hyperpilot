@@ -193,6 +193,36 @@ def test_without_mongo_it_falls_to_the_filesystem(tmp_path):
     assert isinstance(chosen, FileRegistryBackend)
 
 
+def test_atlas_gets_the_same_ca_bundle_as_the_experiment_store(tmp_path, monkeypatch):
+    """The failure this prevents is silent, which is why it is pinned.
+
+    Without certifi, a python.org macOS build fails Atlas's certificate check
+    and ``build_backend`` falls back to the filesystem. The app then shows a
+    MongoDB experiment store beside a registry quietly sitting on a disk that
+    will be wiped, and nothing anywhere says so.
+    """
+    captured = {}
+
+    class FakeClient(dict):
+        def __init__(self, uri, **kwargs):
+            captured["uri"] = uri
+            captured["kwargs"] = kwargs
+
+        def __getitem__(self, name):
+            return FakeDB()
+
+    monkeypatch.setattr("pymongo.MongoClient", FakeClient)
+    monkeypatch.setattr("gridfs.GridFSBucket", lambda *a, **k: FakeBucket())
+    monkeypatch.setattr(MongoRegistryBackend, "_ensure_indexes", lambda self: None)
+
+    settings = Settings(use_mongo=True, registry_dir=str(tmp_path / "r"))
+    settings.mongodb_uri = "mongodb+srv://user:pw@cluster.example.net/"
+    chosen = build_backend(settings)
+
+    assert isinstance(chosen, MongoRegistryBackend), "should have reached Mongo, not fallen back"
+    assert "tlsCAFile" in captured["kwargs"], "Atlas needs the certifi bundle"
+
+
 def test_an_unreachable_cluster_degrades_instead_of_crashing(tmp_path, monkeypatch):
     """Degrade, never crash: a dead cluster must not take the page down."""
 

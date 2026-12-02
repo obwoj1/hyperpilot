@@ -202,7 +202,18 @@ def build_backend(settings, root: str | Path | None = None) -> RegistryBackend:
         try:
             from pymongo import MongoClient
 
-            client = MongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=5000, appname="hyperpilot-registry")
+            from .store.mongo import _tls_options
+
+            # The same certifi bundle the experiment store uses. Without it a
+            # python.org macOS build fails Atlas's certificate check, and the
+            # registry would quietly sit on an ephemeral disk while the store
+            # beside it connected perfectly well.
+            client = MongoClient(
+                settings.mongodb_uri,
+                serverSelectionTimeoutMS=5000,
+                appname="hyperpilot-registry",
+                **_tls_options(settings.mongodb_uri),
+            )
             return MongoRegistryBackend(client[settings.mongodb_db])
         except Exception:
             # Degrade, never crash. A registry on an ephemeral disk is worse

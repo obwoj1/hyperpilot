@@ -17,7 +17,7 @@ python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activa
 pip install -r requirements-dev.txt && pytest
 ```
 
-280 tests should pass. No API key, no database, no network needed.
+281 tests should pass. No API key, no database, no network needed.
 
 ```bash
 streamlit run app/main.py

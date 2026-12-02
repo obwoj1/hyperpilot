@@ -134,7 +134,7 @@ src/hyperpilot/
   search/       random · optuna_tpe · claude · gemini · hybrid, + prompts.py
   store/        mongo.py and local.py behind base.py
 app/            Streamlit UI, main.py + pages/
-tests/          280 tests, all offline
+tests/          281 tests, all offline
 ```
 
 **`config.py`** reads everything from environment variables with safe defaults.
@@ -241,7 +241,7 @@ Four rules the code follows throughout:
 
 ## Testing
 
-**280 tests, all offline, no credentials needed.** `pytest` runs them in about a
+**281 tests, all offline, no credentials needed.** `pytest` runs them in about a
 minute. CI runs exactly `ruff check . && ruff format --check .`.
 
 Two testing decisions worth naming:
@@ -320,7 +320,7 @@ Kubernetes and IAM. Here is the honest accounting:
 | :--- | :--- | :--- |
 | An LLM advisor | Two: Claude and Gemini | Built as asked |
 | A database of every run | MongoDB Atlas, searchable | Built as asked |
-| Unit and system testing | 280 tests, all offline | Built as asked |
+| Unit and system testing | 281 tests, all offline | Built as asked |
 | Rollback on regression | Real, with reasons logged | Built, different plumbing |
 | React + Google Charts | Streamlit + Plotly | Built, different plumbing |
 | Kubernetes, microservices, IAM | None of it | Not built, deliberately |
@@ -471,7 +471,7 @@ into a talking point.
 ## Running it yourself
 
 ```bash
-pytest                                    # 280 tests, no credentials needed
+pytest                                    # 281 tests, no credentials needed
 streamlit run app/main.py                 # the UI
 python -m hyperpilot.cli compare --dataset kc1 --strategies random,optuna --trials 20
 ```
