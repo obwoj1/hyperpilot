@@ -36,11 +36,13 @@ from hyperpilot.data import (
     dataset_from_frame,
     describe_upload,
     sample_frame,
+    save_upload,
     target_candidates,
 )
 from hyperpilot.explain import build_context
 from hyperpilot.models import PRIMARY_METRIC
 from hyperpilot.optimize import run_study
+from hyperpilot.registry import Registry
 from hyperpilot.spaces import MODEL_NAMES, explain_params
 
 #: The objective's name as a human writes it. PRIMARY_METRIC is "roc_auc",
@@ -246,10 +248,25 @@ def live_chart(scores: list[float], sources: list[str]):
 
 
 if go_button:
+    # Persist the table before training it. A run whose data vanished with the
+    # browser session can never be challenged: the next candidate would be
+    # scored on a split nobody can rebuild, so "beats the champion on unseen
+    # data" would stop being a true statement for uploads. Persisting first
+    # also means the dataset id, not a filename, is what the study records.
     try:
-        dataset = dataset_from_frame(
-            df, target=target, positive_label=positive, name=source_name.rsplit(".", 1)[0], seed=int(seed)
+        dataset_id = save_upload(
+            df.to_csv(index=False),
+            target=target,
+            positive_label=positive,
+            source_name=source_name,
+            store=store,
         )
+    except Exception as exc:
+        st.error(f"That table could not be stored, so it was not run. {exc}")
+        st.stop()
+
+    try:
+        dataset = dataset_from_frame(df, target=target, positive_label=positive, name=dataset_id, seed=int(seed))
     except Exception as exc:
         st.error(f"That table could not be prepared for training. {exc}")
         st.stop()
@@ -309,6 +326,7 @@ if go_button:
     # ones this run used: the dropdowns can be changed afterwards without
     # re-running, and the text would then describe a run that never happened.
     st.session_state["upload_context"] = {"target": target, "positive": positive, "labels": list(labels)}
+    st.session_state["upload_dataset_id"] = dataset_id
 
 
 result = st.session_state.get("upload_result")
@@ -402,6 +420,37 @@ if result and result.best_score:
             "flatters itself. **Never seen** was read once, at the end. That is the "
             "column to quote."
         )
+
+    # -- the same gate the built-in datasets go through ---------------
+    # Uploads were a dead end before this: you could tune a model on your own
+    # table and then had nowhere to put it. Now the table is stored, so the
+    # candidate can be judged against a champion on rows that were not used to
+    # pick either of them, exactly as a catalogue dataset is.
+    stored_id = st.session_state.get("upload_dataset_id")
+    if stored_id:
+        st.markdown("#### Ship it")
+        st.caption(
+            "Submit this model as the champion for your table. It only takes the "
+            "crown if it beats the current one on the rows held back from both."
+        )
+        scol1, scol2 = st.columns([1, 3])
+        upload_force = scol2.checkbox("Force", value=False, key="upload_force")
+        if scol1.button("Ship it", key="upload_ship"):
+            try:
+                decision = Registry().submit(
+                    dataset=stored_id,
+                    model=result.model,
+                    params=result.best_params,
+                    study_id=result.study_id,
+                    seed=int(seed),
+                    store=store,
+                    force=upload_force,
+                )
+            except Exception as exc:
+                st.error(f"Could not submit this model. {exc}")
+            else:
+                (st.success if decision.promoted else st.warning)(f"**{decision.action}** - {decision.reason}")
+                st.caption(f"Registry key: `{Registry.key_for(stored_id, result.model)}`. See the Registry page.")
 
 
 # -- the explainer, last, so it can see everything the page knows ----------

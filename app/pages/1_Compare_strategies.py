@@ -58,7 +58,7 @@ what_happens(
 
 
 panel = st.container(border=True)
-choices = dataset_choices()
+choices = dataset_choices(include_uploads=True, store=store)
 c1, c2, c3 = panel.columns([2, 1, 1])
 dataset = c1.selectbox("Dataset", [c[0] for c in choices], format_func=lambda k: dict(choices)[k])
 n_trials = c2.slider("Attempts each", 4, 30, 6)

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .base import DEPLOYMENTS, STUDIES, TRIALS, ExperimentStore
+from .base import DATASETS, DEPLOYMENTS, STUDIES, TRIALS, ExperimentStore
 
 _PROJECTION = {"_id": False}
 
@@ -72,6 +72,8 @@ class MongoStore(ExperimentStore):
         self.db[STUDIES].create_index([("study_id", ASCENDING)], unique=True)
         self.db[STUDIES].create_index([("created_at", DESCENDING)])
         self.db[DEPLOYMENTS].create_index([("decided_at", DESCENDING)])
+        self.db[DATASETS].create_index([("dataset_id", ASCENDING)], unique=True)
+        self.db[DATASETS].create_index([("created_at", DESCENDING)])
 
     # -- contract -----------------------------------------------------
     def save_study(self, study: dict[str, Any]) -> None:
@@ -104,6 +106,21 @@ class MongoStore(ExperimentStore):
         if not text.strip():
             return []
         cursor = self.db[TRIALS].find({"$text": {"$search": text}}, _PROJECTION).limit(limit)
+        return list(cursor)
+
+    # -- uploaded datasets --------------------------------------------
+    def save_dataset(self, record: dict[str, Any]) -> None:
+        self.db[DATASETS].replace_one({"dataset_id": record["dataset_id"]}, record, upsert=True)
+
+    def get_dataset(self, dataset_id: str) -> dict[str, Any] | None:
+        return self.db[DATASETS].find_one({"dataset_id": dataset_id}, _PROJECTION)
+
+    def list_datasets(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        # ``csv`` is excluded server-side: a listing of twenty uploads would
+        # otherwise drag megabytes of table text across the wire to fill a
+        # dropdown with labels.
+        projection = {**_PROJECTION, "csv": False}
+        cursor = self.db[DATASETS].find({}, projection).sort("created_at", -1).limit(limit)
         return list(cursor)
 
     def close(self) -> None:

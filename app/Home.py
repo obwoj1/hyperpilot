@@ -83,7 +83,7 @@ stats(
 # -- controls --------------------------------------------------------------
 with st.container(border=True):
     c1, c2, c3 = st.columns([3, 3, 2])
-    choices = dataset_choices()
+    choices = dataset_choices(include_uploads=True, store=store)
     dataset = c1.selectbox("Dataset", [c[0] for c in choices], format_func=lambda k: dict(choices)[k])
     strategy = c2.selectbox(
         "Strategy",

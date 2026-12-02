@@ -114,7 +114,7 @@ def run_study(
     store = store or get_store(settings)
     tags = tags or []
 
-    ds = dataset if isinstance(dataset, Dataset) else load_dataset(dataset, seed=seed, max_rows=max_rows)
+    ds = dataset if isinstance(dataset, Dataset) else load_dataset(dataset, seed=seed, max_rows=max_rows, store=store)
     space = get_space(model)
     summary = ds.summary()
 

@@ -150,8 +150,10 @@ class Registry:
         model, and available in the UI as an explicit manual override).
         """
         seed = self.settings.random_seed if seed is None else seed
-        ds = dataset if isinstance(dataset, Dataset) else load_dataset(dataset, seed=seed)
+        # Store first: an uploaded dataset is resolved *out of* the store, so
+        # it has to exist before the dataset is loaded.
         store = store or get_store(self.settings)
+        ds = dataset if isinstance(dataset, Dataset) else load_dataset(dataset, seed=seed, store=store)
         key = self.key_for(ds.name, model)
 
         pipeline = build_pipeline(ds, model, params, seed=seed)

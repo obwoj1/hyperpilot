@@ -8,6 +8,13 @@ from typing import Any
 TRIALS = "trials"
 STUDIES = "studies"
 DEPLOYMENTS = "deployments"
+DATASETS = "datasets"
+
+#: Largest uploaded table we are willing to keep, as CSV text. Mongo caps a
+#: document at 16MB and this is a teaching app on free hosting, so the limit is
+#: deliberately far below that: enough for a demo-scale table, not enough for
+#: somebody to use the experiment store as file hosting.
+MAX_STORED_CSV_BYTES = 4 * 1024 * 1024
 
 
 class ExperimentStore(ABC):
@@ -43,6 +50,25 @@ class ExperimentStore(ABC):
     @abstractmethod
     def search_trials(self, text: str, *, limit: int = 100) -> list[dict[str, Any]]:
         """Free-text search over study ids, models, datasets, tags and notes."""
+
+    # -- uploaded datasets --------------------------------------------
+    # An uploaded table has to outlive the browser session that produced it,
+    # or the promotion gate stops meaning anything: a challenger submitted
+    # next week could not be scored on the same held-out rows as the champion
+    # it claims to beat. Persisting the table is what keeps "beats the
+    # champion on unseen data" a true statement for uploads too.
+
+    @abstractmethod
+    def save_dataset(self, record: dict[str, Any]) -> None:
+        """Insert or replace an uploaded dataset (keyed on ``dataset_id``)."""
+
+    @abstractmethod
+    def get_dataset(self, dataset_id: str) -> dict[str, Any] | None:
+        """One uploaded dataset, or None if it was never stored."""
+
+    @abstractmethod
+    def list_datasets(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        """Most recently uploaded datasets first, without their CSV payload."""
 
     # -- shared convenience -------------------------------------------
     def best_trial(self, study_id: str) -> dict[str, Any] | None:

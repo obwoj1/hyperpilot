@@ -12,7 +12,13 @@ honest generalization number after a deployment decision has been made.
 
 from __future__ import annotations
 
+import hashlib
+import io
+import re
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -234,8 +240,19 @@ def load_dataset(
     val_size: float = 0.2,
     test_size: float = 0.2,
     max_rows: int | None = None,
+    store=None,
 ) -> Dataset:
-    """Load, subsample and split one of the datasets in :data:`DATASETS`."""
+    """Load, subsample and split a catalogue dataset or a stored upload.
+
+    Uploads resolve through the same splitter as the built-ins, so a model
+    trained on one is comparable with a published result and the promotion
+    gate can re-create the identical held-out rows months later.
+    """
+    if is_upload(name):
+        # The caller's store, not the global one: a run told to write to a
+        # particular store must read its data from that same store, or a test
+        # (or a second backend) silently resolves against the wrong one.
+        return load_upload(name, seed=seed, max_rows=max_rows, store=store)
     if name not in DATASETS:
         raise KeyError(f"unknown dataset {name!r}; choose from {sorted(DATASETS)}")
 
@@ -368,15 +385,134 @@ def dataset_from_frame(
     return split_dataset(X, y, name=name, positive=positive, seed=seed, max_rows=max_rows)
 
 
+#: Prefix marking a dataset id as an uploaded table rather than a catalogue
+#: entry. No colon: the id becomes part of a registry key and therefore a
+#: directory name, and a colon is a path separator on some systems.
+UPLOAD_PREFIX = "upload-"
+
+
+def is_upload(name: str) -> bool:
+    return name.startswith(UPLOAD_PREFIX)
+
+
+def _slug(text: str, limit: int = 24) -> str:
+    cleaned = re.sub(r"[^a-z0-9]+", "_", str(text).lower()).strip("_")
+    return (cleaned or "table")[:limit]
+
+
+def upload_id(csv_text: str, *, target: str, positive_label: str, source_name: str) -> str:
+    """A stable id for one uploaded table and the question asked of it.
+
+    Hashed over the content *and* the target, so re-uploading the same file
+    resolves to the same dataset instead of piling up duplicates, while asking
+    a different question of the same file gets its own entry. The filename is
+    carried in the id purely so a human reading the leaderboard can tell what
+    they are looking at.
+    """
+    digest = hashlib.sha256(f"{csv_text}\x00{target}\x00{positive_label}".encode()).hexdigest()[:8]
+    return f"{UPLOAD_PREFIX}{_slug(Path(source_name).stem)}-{digest}"
+
+
+def save_upload(
+    csv_text: str,
+    *,
+    target: str,
+    positive_label: str,
+    source_name: str,
+    store: Any | None = None,
+) -> str:
+    """Persist an uploaded table and return its dataset id.
+
+    Uploads have to outlive the browser session that produced them. Without
+    this, a model promoted from an upload could never be challenged: the next
+    candidate would be scored on a split nobody can reconstruct, and the
+    registry's one promise, that a challenger beat the champion on the same
+    unseen rows, would quietly stop being true.
+    """
+    from .store import get_store
+    from .store.base import MAX_STORED_CSV_BYTES
+
+    size = len(csv_text.encode("utf-8"))
+    if size > MAX_STORED_CSV_BYTES:
+        raise ValueError(
+            f"uploaded table is {size / 1e6:.1f}MB; the store keeps at most "
+            f"{MAX_STORED_CSV_BYTES / 1e6:.0f}MB so results stay reproducible without "
+            "becoming file hosting"
+        )
+
+    store = store or get_store()
+    dataset_id = upload_id(csv_text, target=target, positive_label=positive_label, source_name=source_name)
+    frame = pd.read_csv(io.StringIO(csv_text))
+    store.save_dataset(
+        {
+            "dataset_id": dataset_id,
+            "label": f"{Path(source_name).name} ({len(frame):,} rows, uploaded)",
+            "source_name": Path(source_name).name,
+            "target": target,
+            "positive_label": positive_label,
+            "rows": int(len(frame)),
+            "columns": int(frame.shape[1]),
+            "bytes": size,
+            "csv": csv_text,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+    )
+    return dataset_id
+
+
+def load_upload(dataset_id: str, *, seed: int = 472, max_rows: int | None = DEFAULT_MAX_ROWS, store=None) -> Dataset:
+    """Rebuild the split for a previously uploaded table."""
+    from .store import get_store
+
+    store = store or get_store()
+    record = store.get_dataset(dataset_id)
+    if record is None:
+        raise KeyError(f"no uploaded dataset {dataset_id!r} in the store")
+
+    frame = pd.read_csv(io.StringIO(record["csv"]))
+    return dataset_from_frame(
+        frame,
+        target=record["target"],
+        positive_label=record["positive_label"],
+        name=dataset_id,
+        seed=seed,
+        max_rows=max_rows,
+    )
+
+
 def dataset_rows(name: str) -> int | None:
     """Full row count of a catalogue dataset, or None if it is not one."""
     spec = DATASETS.get(name)
     return spec.get("rows") if spec else None
 
 
-def dataset_choices() -> list[tuple[str, str]]:
-    """``(key, human label)`` pairs for UI dropdowns."""
-    return [(key, spec["label"]) for key, spec in DATASETS.items()]
+def dataset_choices(*, include_uploads: bool = False, store=None) -> list[tuple[str, str]]:
+    """``(key, human label)`` pairs for UI dropdowns.
+
+    Uploads are off by default so the catalogue stays the same everywhere a
+    published result is produced; the pages that can honestly work on an
+    arbitrary table opt in.
+    """
+    choices = [(key, spec["label"]) for key, spec in DATASETS.items()]
+    if not include_uploads:
+        return choices
+    for record in uploaded_choices(store=store):
+        choices.append(record)
+    return choices
+
+
+def uploaded_choices(*, store=None) -> list[tuple[str, str]]:
+    """``(dataset_id, label)`` for every stored upload. Never raises."""
+    from .store import get_store
+
+    try:
+        store = store or get_store()
+        return [
+            (r["dataset_id"], r.get("label") or r["dataset_id"]) for r in store.list_datasets() if r.get("dataset_id")
+        ]
+    except Exception:
+        # A dropdown must not take the page down because the store is unwell.
+        return []
 
 
 #: Columns of the demo table, in the order a reader should meet them.

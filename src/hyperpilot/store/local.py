@@ -12,7 +12,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from .base import DEPLOYMENTS, STUDIES, TRIALS, ExperimentStore
+from .base import DATASETS, DEPLOYMENTS, STUDIES, TRIALS, ExperimentStore
 
 
 class LocalStore(ExperimentStore):
@@ -88,3 +88,23 @@ class LocalStore(ExperimentStore):
             return []
         hits = [t for t in self._read(TRIALS) if needle in json.dumps(t, default=str).lower()]
         return hits[:limit]
+
+    # -- uploaded datasets --------------------------------------------
+    def save_dataset(self, record: dict[str, Any]) -> None:
+        with self._lock:
+            records = [d for d in self._read(DATASETS) if d.get("dataset_id") != record.get("dataset_id")]
+            records.append(record)
+            self._rewrite(DATASETS, records)
+
+    def get_dataset(self, dataset_id: str) -> dict[str, Any] | None:
+        for record in self._read(DATASETS):
+            if record.get("dataset_id") == dataset_id:
+                return record
+        return None
+
+    def list_datasets(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        records = self._read(DATASETS)
+        records.sort(key=lambda d: str(d.get("created_at", "")), reverse=True)
+        # The CSV payload is the whole point of the record and far too large to
+        # hand to a dropdown, so the listing drops it.
+        return [{k: v for k, v in d.items() if k != "csv"} for d in records[:limit]]

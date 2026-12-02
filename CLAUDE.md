@@ -40,13 +40,13 @@ src/hyperpilot/
   search/       random · optuna_tpe · claude · gemini · hybrid, + prompts.py
   store/        mongo.py and local.py behind base.py
 app/            Streamlit UI, Home.py + pages/
-tests/          239 tests, all offline
+tests/          253 tests, all offline
 ```
 
 ## Commands
 
 ```bash
-pytest                                    # 239 tests, no credentials needed
+pytest                                    # 253 tests, no credentials needed
 ruff check . && ruff format --check .     # CI runs exactly this
 streamlit run app/main.py                 # the UI
 python -m hyperpilot.cli run --help
@@ -58,6 +58,13 @@ python -m hyperpilot.cli compare --dataset adult --strategies random,optuna --tr
 - **Three splits, not two.** `train` tunes, `validation` drives the promotion
   gate, `test` is read once for reporting. Never let the gate touch `test` —
   that is what makes the published number honest.
+- **An uploaded table must be persisted before it is trained on.**
+  `data.save_upload()` writes it to the store under an `upload-<slug>-<hash>`
+  id, and `load_dataset()` resolves that id back to the *identical* split.
+  Without this the promotion gate is a lie for uploads: a challenger submitted
+  later could not be scored on the same held-out rows as the champion it
+  claims to beat. Resolve uploads from the store the caller passed, never the
+  ambient one — `run_study` and `Registry.submit` both thread it through.
 - **Never credit the LLM for a random result.** If the LLM call fails or no key
   is set, the trial is a random draw labelled `<provider>:fallback-random` and
   counted in `advisor_stats`. Keep that labelling intact. A run whose
@@ -84,7 +91,9 @@ python -m hyperpilot.cli compare --dataset adult --strategies random,optuna --tr
   `build_estimator`. Everything else picks it up; parametrized tests cover it.
 - **New strategy:** subclass `Advisor`, implement `suggest()`, register in
   `STRATEGIES`. Shared tests run against every registered strategy.
-- **New store backend:** implement `ExperimentStore`; keep `test_store.py` green.
+- **New store backend:** implement `ExperimentStore`, including the three
+  dataset methods (`save_dataset` / `get_dataset` / `list_datasets`); keep
+  `test_store.py` and `test_uploaded_datasets.py` green.
 
 ## Settled, and how
 
