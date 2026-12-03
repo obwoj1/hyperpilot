@@ -1,4 +1,4 @@
-# Project Title: HyperPilot — LLM-Guided Hyperparameter Optimization with a Gated Deployment Step
+# HyperPilot — LLM-Guided Hyperparameter Optimization with a Gated Deployment Step
 
 > Hyperparameter search spends most of its budget on configurations an experienced practitioner would never have tried. HyperPilot puts a language model (Claude or Gemini) in the proposal loop — it reads the search space, the dataset shape and the results so far, and suggests the next configuration — then hands over to classical Bayesian optimization (Optuna TPE) once there is enough data to fit a surrogate on. Every proposal is clipped into a declared space and every trial is logged to MongoDB, and the winning model only reaches the serving endpoint if it beats the current champion on a held-out split. The question the project answers with evidence: **does an LLM-guided search reach a good model in fewer trials than random search or TPE alone?**
 
@@ -13,21 +13,23 @@
 
 ## 👥 Team Members & Contributions
 
-All five team members actively collaborated and committed to this repository across the project lifecycle (see [`docs/TEAM.md`](docs/TEAM.md) for full details):
+All five team members collaborated and committed to this repository across the
+project lifecycle. Each focus area below reflects that member's own commits.
 
 | Member | GitHub | Role / Focus |
 | :--- | :--- | :--- |
-| **Obaloluwa Wojuade** | [`@obwoj1`](https://github.com) | [Role / Focus, e.g., System Architecture, LLM Advisors & Optimization Loop] |
-| **Elijah Sow** | [`@elsow1`](https://github.com) | [Role / Focus, e.g., Model Pipelines, Data Preprocessing & Benchmarking] |
-| **Kasaan Dornelus** | [`@KHD-wq`](https://github.com) | [Role / Focus, e.g., Hyperparameter Tuning, Evaluation & Experiment Analysis] |
-| **Tariq Lukis** | [`@taluk1`](https://github.com) | [Role / Focus, e.g., Model Registry, Gated Deployment & API Serving] |
-| **Shane Marks** | [`@freewockyy`](https://github.com) | [Role / Focus, e.g., Streamlit Interface, Visualization & Documentation] |
+| **Obaloluwa Wojuade** | [`@obwoj1`](https://github.com/obwoj1) | System architecture, LLM advisors & the optimization loop |
+| **Tariq Lukis** | [`@taluk1`](https://github.com/taluk1) | Experiment store & serving API test coverage, dev tooling, pull-request review |
+| **Shane Marks** | [`@freewockyy`](https://github.com/freewockyy) | FastAPI serving endpoint tests, lint & formatting hygiene |
+| **Elijah Sow** | [`@elsow1`](https://github.com/elsow1) | Demo walkthrough, presentation materials & Q&A preparation |
+| **Kasaan Dornelus** | [`@KHD-wq`](https://github.com/KHD-wq) | Project documentation & README |
+
 
 ---
 
 ## 🚀 Live Demo
 
-* **Application URL:** **<https://streamlit.app>**
+* **Application URL:** **<https://hyperpilot.streamlit.app/>**
 * *Note: This live demo must be fully functional and accessible during the live project presentation.*
 
 ### 🎥 Project Walkthrough
@@ -45,8 +47,6 @@ panel answering a question about the numbers on screen.*
 
 ## 🛠️ Installation & Setup
 
-Follow these steps to set up the environment and run the project locally.
-
 ### Prerequisites
 
 * Python 3.10+
@@ -57,7 +57,7 @@ Follow these steps to set up the environment and run the project locally.
 
 ```bash
 # Clone the repository
-git clone https://github.com/hyperpilot.git
+git clone https://github.com/obwoj1/hyperpilot.git
 cd hyperpilot
 
 # Create a virtual environment
@@ -113,10 +113,10 @@ the chart.
 
 ## 📊 Dataset
 
-* **Source (Headline):** [kc1 (OpenML 1067)](https://openml.org) — 2,109 software modules, 21 numeric code-complexity features, target = did the module turn out to have a defect. 15.5% positive, so accuracy alone would be misleading and ROC-AUC is the optimization objective.
-* **Source (Second dataset):** [electricity (OpenML 151)](https://openml.org) — 8,000 rows (subsampled), 8 features, 42.4% positive. Confirms the result is not specific to one table.
-* **Offline smoke dataset:** [Breast Cancer Wisconsin](https://scikit-learn.org) — ships with scikit-learn, needs no network, which is what CI and the test suite use. Also available: `adult`, `credit_g`, `madelon`, `jasmine`.
-* **Description & Why kc1 over Adult:** A dataset only demonstrates tuning if tuning actually moves the score on it. `scripts/dataset_headroom.py` measures **tuning headroom** — best-of-20-random minus the library default — across every candidate. kc1 scored 0.0222; Adult, the obvious choice, scored 0.0029, which is inside the noise. Running the comparison on Adult would have produced a null result and taught us nothing about the strategies. Full screen: [`assets/results/headroom.csv`](assets/results/headroom.csv).
+* **Headline:** [kc1 (OpenML 1067)](https://www.openml.org/d/1067) — 2,109 software modules, 21 numeric code-complexity features, target = did the module turn out to have a defect. 15.5% positive, so accuracy alone would be misleading and ROC-AUC is the optimization objective.
+* **Second dataset:** [electricity (OpenML 151)](https://www.openml.org/d/151) — 8,000 rows (subsampled), 8 features, 42.4% positive. Confirms the result is not specific to one table.
+* **Offline smoke dataset:** [Breast Cancer Wisconsin](https://scikit-learn.org/stable/datasets/toy_dataset.html#breast-cancer-dataset) — ships with scikit-learn, needs no network, which is what CI and the test suite use. Also available: `adult`, `credit_g`, `madelon`, `jasmine`.
+* **Why kc1 and not Adult.** A dataset only demonstrates tuning if tuning actually moves the score on it. `scripts/dataset_headroom.py` measures **tuning headroom** — best-of-20-random minus the library default — across every candidate. kc1 scored 0.0222; Adult, the obvious choice, scored 0.0029, which is inside the noise. Running the comparison on Adult would have produced a null result and taught us nothing about the strategies. Full screen: `assets/results/headroom.csv`.
 * **Data Pipeline:** Nothing is tracked in git. `hyperpilot.data.load_dataset()` fetches from OpenML on first use and caches under `artifacts/data/`.
 
 Each dataset is split **three** ways, not two:
@@ -156,6 +156,148 @@ leaderboard never credits the model for a result it did not produce. Rate limits
 are retried with exponential backoff before they are allowed to become a
 fallback, and both the retries and the fallbacks are counted in `advisor_stats`.
 **This is not decoration: it caught a quota outage that had silently turned two
-published runs into random search.** See [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md).
+published runs into random search.** See `docs/EXPERIMENTS.md`.
 
 **Deployment gate.** `registry.submit()` refits the winner, scores it on the
+validation split, and promotes it over the current champion *only* if it wins by
+at least `HYPERPILOT_PROMOTION_MARGIN` (default 0.002 ROC-AUC). Rejected
+candidates are archived, not deleted. `registry.rollback()` reverses a
+promotion. Every promote / reject / rollback is written to the store with a
+timestamp and a reason.
+
+Design rationale and the deliberate scope cuts from the original cloud-native
+proposal: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+---
+
+## 📈 Evaluation & Results
+
+**Headline experiment** — `kc1` (NASA software defects), `hist_gradient_boosting`,
+25 trials per strategy, **3 seeds** (472, 1, 2). Every LLM trial in this table was
+a real API call: `fallback_random = 0` on all six LLM studies. Per-seed output in
+[`assets/results/`](assets/results/).
+
+| Strategy | Test ROC-AUC | **Attempts to match random** | Per-seed | Reached it | Seconds |
+| :--- | ---: | ---: | :--- | :---: | ---: |
+| `random` | 0.7973 | 12.0 | 21, 12, 3 | 3/3 | 64 |
+| `optuna` | 0.8016 | 6.0 | 2, —, 10 | 2/3 | **39** |
+| `claude` | **0.8017** | **5.3** | 3, 3, 10 | **3/3** | 74 |
+| `hybrid` | 0.7994 | 5.5 | 3, 8, — | 2/3 | 62 |
+
+**Second dataset** — `electricity`, same protocol. This one is a **null result**,
+and it is here because leaving it out would be dishonest:
+
+| Strategy | Test ROC-AUC | Attempts to match random | Per-seed | Reached it | Seconds |
+| :--- | ---: | ---: | :--- | :---: | ---: |
+| `random` | 0.9532 | 13.0 | 4, 22, 13 | **3/3** | 168 |
+| `optuna` | 0.9543 | 15.0 | 20, —, 10 | 2/3 | **160** |
+| `claude` | 0.9544 | 2.0 | —, —, 2 | 1/3 | 301 |
+| `hybrid` | 0.9540 | 11.0 | —, 20, 2 | 2/3 | 246 |
+
+**What this says.**
+
+1. **Final scores are a tie.** On kc1 all four land within 0.0044 ROC-AUC of each
+   other on the test split; on electricity, within 0.0012. That is the premise
+   holding — given enough budget every strategy converges. The interesting axis
+   is not *how good*, it is *how fast*.
+2. **On kc1, Claude reached the baseline in 5.3 attempts against random's 12.0,
+   and was the only advisor to get there on all three seeds.** Optuna has a
+   similar average (6.0) but missed entirely on one seed. That reliability gap
+   is the result.
+3. **On electricity, nothing worked.** Claude reached the baseline on one seed
+   out of three. We report it because the honest version of this project is
+   "the effect shows up on one dataset and not the other," not a cherry-picked
+   win. The two datasets differ in **tuning headroom** — 0.0222 on kc1 against
+   0.0104 on electricity — so the screening measurement predicted this in
+   advance, which is the strongest thing we can say for the method.
+4. **Trials saved are not seconds saved.** Claude took 74s on kc1 against TPE's
+   39s, and 301s against 160s on electricity, almost all of it API latency.
+   Any claim that an LLM advisor is "cheaper" has to say which resource.
+5. **Three seeds is not proof.** The per-seed costs are scattered (random: 3 to
+   21), the samples overlap, and n=3 cannot carry a significance claim. This is
+   a suggestive result at the scale a semester allows, and we say so rather than
+   dressing it up.
+
+> **The `gemini` arm is missing from these tables on purpose.** Its free-tier
+> quota was exhausted when these runs were made, so every Gemini trial would
+> have been a labelled random draw. An earlier run that *did* include it is kept
+> in [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md) with the contamination written
+> up, because catching it is part of the story.
+
+**Champion model** — highest validation ROC-AUC across all 12 clean studies
+(`random`, seed 472). The best single configuration came from the baseline arm,
+which is consistent with point 1: the advisors get to a good configuration
+sooner, not to a better one.
+
+`learning_rate=0.0122, max_iter=600, max_leaf_nodes=56, min_samples_leaf=57, l2_regularization=0.00011`
+
+| Metric | Validation | Test |
+| :--- | ---: | ---: |
+| ROC-AUC | 0.8645 | 0.7687 |
+| Accuracy | 0.8744 | 0.8578 |
+| F1-Score | 0.4421 | 0.3750 |
+| Log loss | 0.2972 | 0.3845 |
+
+The low F1 is the class imbalance, not a broken model: 15.5% of rows are
+defective, so the positive class is hard to catch and accuracy alone would be
+misleading. That is why ROC-AUC is the objective.
+
+**Why this dataset.** Fourteen candidates were screened for *tuning headroom* — how
+much tuning improves on the library defaults — before any of this was run.
+Adult, the original pick, scored 0.0029; `credit-g` was negative. `kc1` had the
+most room at 0.0222. The screening table is in
+[`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md).
+
+The primary claim is **not** "the LLM gets a better final score". It is **attempts
+to reach a given score** — and on that measure the LLM advisor's edge is
+reliability (3/3 seeds on kc1) rather than raw speed, it does not reproduce on a
+low-headroom dataset, and three seeds cannot make it significant.
+
+## 🧪 Testing
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+281 tests, no network and no credentials required. They cover search-space
+sampling and coercion, split integrity, pipeline training, every advisor
+(including Gemini's failure modes via a stubbed client), both store backends,
+end-to-end studies, the promotion gate and rollback, and the CLI.
+
+---
+
+## 🧑‍💻 Git Workflow & Guidelines
+
+To maintain collaboration integrity, remember to:
+
+1. **Branch Frequently:** Create feature branches (`git checkout -b feature/your-feature`).
+2. **Commit Regularly:** Write descriptive commit messages (`git commit -m "Add data augmentation pipeline"`).
+3. **Pull Before Push:** Always pull latest changes to avoid conflicts (`git pull origin main`).
+
+Full conventions, branch naming and the review rule: [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md).
+
+---
+
+## 📁 Repository Layout
+
+```
+src/hyperpilot/
+  config.py        environment-driven settings, safe defaults
+  data.py          dataset catalogue + three-way splits
+  spaces.py        search-space definitions, sampling, coercion
+  models.py        pipelines, metrics, the CV objective
+  optimize.py      the study loop and strategy comparison
+  registry.py      promotion gate, versioning, rollback
+  cli.py           python -m hyperpilot.cli
+  search/          random · optuna · gemini · hybrid advisors + prompts
+  store/           MongoDB and local JSONL backends behind one contract
+  serve/api.py     FastAPI endpoint over the champion
+app/               Streamlit UI (5 pages)
+tests/             74 offline tests
+docs/              architecture, decisions, experiments, deployment, team
+```
+
+## 📄 License
+
+MIT — see [`LICENSE`](LICENSE).
